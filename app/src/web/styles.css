@@ -383,3 +383,4 @@ textarea.input { resize: vertical; line-height: 22px; }
   .thread { padding: 24px 16px; }
   .composer-wrap { padding: 0 16px 16px; }
 }
+.mode-choice label.disabled { cursor: not-allowed; opacity: 0.6; }

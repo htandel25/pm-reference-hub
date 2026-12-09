@@ -164,6 +164,21 @@ export async function createPullRequest(
   return { ok: true, url };
 }
 
+/**
+ * Whether GitHub protects a branch (so a direct push would be rejected). Undefined when we can't
+ * tell (no gh, no access, offline, or not a GitHub repo); callers then assume it isn't.
+ */
+export async function branchProtected(owner: string, repo: string, branch: string): Promise<boolean | undefined> {
+  if (!(await ghInstalled())) return undefined;
+  const r = await run('gh', ['api', `repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`, '--jq', '.protected'], {
+    env: GH_ENV,
+    timeoutMs: 20_000,
+  });
+  const out = r.stdout.trim();
+  if (r.code !== 0 || (out !== 'true' && out !== 'false')) return undefined;
+  return out === 'true';
+}
+
 export async function ghUserLogin(): Promise<string | undefined> {
   const s = await githubAuthStatus();
   return s.user;

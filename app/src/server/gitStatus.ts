@@ -75,17 +75,72 @@ export function changesUnder(changes: FileChange[], prefix = 'pm/'): FileChange[
 /**
  * "3 changes not pushed", "Up to date", ... used by the header indicator.
  * `changes` = files changed but not committed; `unpushed` = files in commits not pushed yet.
+ * `remoteEmpty` = the GitHub repo has no branches at all yet (a brand-new, empty repo).
  */
-export function summariseSync(s: { changes: number; unpushed: number; behind: number; hasUpstream: boolean }): {
+export function summariseSync(s: { changes: number; unpushed: number; behind: number; hasUpstream: boolean; remoteEmpty?: boolean }): {
   label: string;
   state: 'clean' | 'dirty' | 'behind' | 'unpublished';
 } {
   const pending = s.changes + s.unpushed;
-  if (!s.hasUpstream && pending === 0) return { label: 'Not on GitHub yet', state: 'unpublished' };
+  if (s.remoteEmpty && pending === 0) return { label: 'Empty repo', state: 'unpublished' };
+  if (!s.hasUpstream && !s.remoteEmpty && pending === 0) return { label: 'Not on GitHub yet', state: 'unpublished' };
   if (pending > 0) {
     const label = `${pending} ${pending === 1 ? 'change' : 'changes'} not pushed`;
     return { label: s.behind > 0 ? `${label} · ${s.behind} new on GitHub` : label, state: 'dirty' };
   }
   if (s.behind > 0) return { label: `${s.behind} new on GitHub`, state: 'behind' };
   return { label: 'Up to date', state: 'clean' };
+}
+
+/** What `git ls-remote --symref origin` says: where HEAD points and which branches exist. */
+export interface RemoteRefs {
+  head?: string;
+  branches: string[];
+}
+
+export function parseLsRemoteSymref(out: string): RemoteRefs {
+  const refs: RemoteRefs = { branches: [] };
+  for (const line of out.split(/\r?\n/)) {
+    const sym = /^ref:\s+refs\/heads\/(\S+)\s+HEAD$/.exec(line.trim());
+    if (sym) {
+      refs.head = sym[1];
+      continue;
+    }
+    const br = /^[0-9a-f]{40,64}\s+refs\/heads\/(\S+)$/.exec(line.trim());
+    if (br) refs.branches.push(br[1]);
+  }
+  return refs;
+}
+
+/** Branch used when a repo has no branches yet; the first push creates it. */
+export const EMPTY_REPO_BRANCH = 'main';
+
+const usable = (b?: string): string | undefined => (b && b !== 'HEAD' && !b.startsWith('-') ? b : undefined);
+
+/**
+ * Pick a project's default branch. Never returns the literal "HEAD" (what git reports for an
+ * empty clone). `remote` is the live answer from GitHub (undefined when offline); the rest is
+ * what the local clone remembers.
+ */
+export function chooseDefaultBranch(info: {
+  remote?: RemoteRefs;
+  originHead?: string;
+  trackedBranches: string[];
+  localBranch?: string;
+}): { branch: string; empty: boolean } {
+  const pickFrom = (branches: string[], preferred: (string | undefined)[]) =>
+    preferred.map(usable).find((b) => b && branches.includes(b)) ??
+    ['main', 'master'].find((b) => branches.includes(b)) ??
+    branches.map(usable).find(Boolean);
+  if (info.remote) {
+    if (info.remote.branches.length === 0) return { branch: EMPTY_REPO_BRANCH, empty: true };
+    return { branch: pickFrom(info.remote.branches, [info.remote.head, info.originHead, info.localBranch]) ?? EMPTY_REPO_BRANCH, empty: false };
+  }
+  if (info.trackedBranches.length === 0) return { branch: usable(info.originHead) ?? EMPTY_REPO_BRANCH, empty: !usable(info.originHead) };
+  return { branch: pickFrom(info.trackedBranches, [info.originHead, info.localBranch]) ?? EMPTY_REPO_BRANCH, empty: false };
+}
+
+/** True when a saved project's branch needs detecting again (older versions could store "HEAD"). */
+export function needsBranchRepair(defaultBranch: string | undefined): boolean {
+  return !usable(defaultBranch?.trim());
 }

@@ -148,6 +148,11 @@ export function SyncPanel({
   }, [changeKey]);
 
   const pending = changes.length + (status?.unpushed.length ?? 0);
+  // A brand-new, empty GitHub repo: the first push creates the default branch, so there's nothing
+  // to pull and no branch to open a pull request against yet.
+  const empty = Boolean(status?.remoteEmpty);
+  const branch = status?.defaultBranch ?? project.defaultBranch;
+  const mode: PushMode = empty ? 'direct' : project.pushMode;
   const canPush = !busy && pending > 0 && (changes.length === 0 || message.trim().length > 0);
 
   const doPush = async (keepMine = false) => {
@@ -182,8 +187,12 @@ export function SyncPanel({
   };
 
   const setMode = async (pushMode: PushMode) => {
-    const p = await api.updateProject(project.id, { pushMode });
-    onProjectChange(p);
+    try {
+      const p = await api.updateProject(project.id, { pushMode });
+      onProjectChange(p);
+    } catch (e) {
+      setResult({ ok: false, message: (e as Error).message });
+    }
     await onRefresh(false);
   };
 
@@ -206,8 +215,14 @@ export function SyncPanel({
       <div className="drawer-body">
         <div className="sync-summary">{status ? status.label : 'Checking…'}</div>
         <p className="sync-sub">
-          {project.owner}/{project.repo} · {status?.pushMode === 'pull-request' ? `branch ${status.workBranch} → ${status.defaultBranch}` : status?.defaultBranch ?? project.defaultBranch} · {sub}
+          {project.owner}/{project.repo} · {empty ? `${branch} (not created yet)` : status?.pushMode === 'pull-request' ? `branch ${status.workBranch} → ${status.defaultBranch}` : branch} · {sub}
         </p>
+
+        {empty && (
+          <div className="notice" role="note">
+            <b>This repo is empty.</b> Your first push will create the {branch} branch on GitHub with your pm folder.
+          </div>
+        )}
 
         {status?.fetchError && <div className="notice bad">{status.fetchError}</div>}
         {status?.pullRequestUrl && (
@@ -333,17 +348,21 @@ export function SyncPanel({
         </div>
         <div className="mode-choice" role="radiogroup">
           <label>
-            <input type="radio" name="mode" checked={project.pushMode === 'direct'} onChange={() => setMode('direct')} />
+            <input type="radio" name="push-mode" checked={mode === 'direct'} onChange={() => setMode('direct')} disabled={!!busy} />
             <span>
-              <b>Straight to {project.defaultBranch}</b>
+              <b>Straight to {branch}</b>
               <span>Your references appear on GitHub right away. Best for most projects.</span>
             </span>
           </label>
-          <label>
-            <input type="radio" name="mode" checked={project.pushMode === 'pull-request'} onChange={() => setMode('pull-request')} />
+          <label className={empty ? 'disabled' : undefined}>
+            <input type="radio" name="push-mode" checked={mode === 'pull-request'} onChange={() => setMode('pull-request')} disabled={empty || !!busy} />
             <span>
               <b>Open a pull request</b>
-              <span>Push to your own pm-hub branch and open a pull request for the team to review. Use this when {project.defaultBranch} is protected.</span>
+              {empty ? (
+                <span>Not available yet: a pull request needs a {branch} branch on GitHub to merge into. Push once to create it, then you can switch.</span>
+              ) : (
+                <span>Push to your own pm-hub branch and open a pull request for the team to review. Use this when {branch} is protected.</span>
+              )}
             </span>
           </label>
         </div>
@@ -352,9 +371,16 @@ export function SyncPanel({
         <button type="button" className="btn" onClick={() => doPush(false)} disabled={!canPush} aria-busy={busy === 'push'}>
           {busy === 'push' ? 'Pushing…' : 'Push to GitHub'}
         </button>
-        <button type="button" className="btn ghost" onClick={doPull} disabled={!!busy}>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={doPull}
+          disabled={!!busy || empty}
+          title={empty ? 'The repo is empty on GitHub, so there is nothing to pull yet.' : undefined}
+        >
           {busy === 'pull' ? 'Pulling…' : 'Pull latest'}
         </button>
+        {empty && <span className="field-hint">Nothing to pull yet: the repo is empty.</span>}
       </div>
     </aside>
   );

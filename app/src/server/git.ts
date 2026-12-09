@@ -4,9 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { run, type RunResult } from './exec.js';
 import { gitCredentialArgs, ghUserLogin, createPullRequest, findOpenPullRequest } from './github.js';
-import { parsePorcelainV2, changesUnder, summariseSync } from './gitStatus.js';
+import { parsePorcelainV2, changesUnder, summariseSync, chooseDefaultBranch, parseLsRemoteSymref, needsBranchRepair } from './gitStatus.js';
 import { checkPmWrite, PM_ROOT } from './pmPaths.js';
-import type { FilePreview, Project, SyncResult, SyncStatus, UnpushedCommit } from '../shared/types.js';
+import type { FilePreview, Project, PushMode, SyncResult, SyncStatus, UnpushedCommit } from '../shared/types.js';
 
 export const INBOX_DIR = '.pm-hub';
 
@@ -134,12 +134,64 @@ export async function isLightCopy(repoPath: string): Promise<boolean> {
   return r.stdout.trim() === 'true';
 }
 
-export async function defaultBranchOf(repoPath: string): Promise<string> {
-  const r = await git(repoPath, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
-  const ref = r.stdout.trim();
-  if (r.code === 0 && ref.startsWith('origin/')) return ref.slice('origin/'.length);
-  const cur = await git(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']);
-  return cur.stdout.trim() || 'main';
+/** Branches this clone has seen on GitHub (refs/remotes/origin/*, without origin/HEAD). */
+async function trackedBranches(repoPath: string): Promise<string[]> {
+  const r = await git(repoPath, ['for-each-ref', '--format=%(refname:strip=3)', 'refs/remotes/origin']);
+  return r.stdout
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((s) => s && s !== 'HEAD');
+}
+
+/** True when GitHub had no branches at the last fetch: a brand-new, empty repo. */
+export async function remoteIsEmpty(repoPath: string): Promise<boolean> {
+  return (await trackedBranches(repoPath)).length === 0;
+}
+
+/**
+ * Work out a project's default branch: ask GitHub (`git ls-remote --symref`), then fall back to
+ * what the clone remembers. An empty repo has no branches, so we use "main" and the first push
+ * creates it. Never returns the literal "HEAD".
+ */
+export async function detectDefaultBranch(repoPath: string): Promise<{ branch: string; empty: boolean }> {
+  const ls = await git(repoPath, ['ls-remote', '--symref', 'origin'], { network: true, timeoutMs: 30_000 });
+  const originHead = (await git(repoPath, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])).stdout.trim().replace(/^origin\//, '');
+  const local = (await git(repoPath, ['symbolic-ref', '--short', 'HEAD'])).stdout.trim();
+  const found = chooseDefaultBranch({
+    remote: ls.code === 0 ? parseLsRemoteSymref(ls.stdout) : undefined,
+    originHead: originHead || undefined,
+    trackedBranches: await trackedBranches(repoPath),
+    localBranch: local || undefined,
+  });
+  if (found.empty) {
+    // Point an unborn clone at the branch the first push will create.
+    const hasCommits = (await git(repoPath, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code === 0;
+    if (!hasCommits && local !== found.branch) await git(repoPath, ['symbolic-ref', 'HEAD', `refs/heads/${found.branch}`]);
+  } else if (await refExists(repoPath, `refs/remotes/origin/${found.branch}`)) {
+    await git(repoPath, ['symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${found.branch}`]);
+  }
+  return found;
+}
+
+/**
+ * Pick the push mode for a newly added project: straight to the default branch, unless GitHub
+ * says that branch is protected. An empty repo has no branch to open a pull request against.
+ */
+export function initialPushMode(info: { empty: boolean; protectedBranch?: boolean; previous?: PushMode }): PushMode {
+  if (info.empty) return 'direct';
+  if (info.protectedBranch === true) return 'pull-request';
+  return info.previous ?? 'direct';
+}
+
+/**
+ * Projects saved by older versions could have "HEAD" as their branch (from an empty repo).
+ * Detect the real branch again; an empty repo also goes back to direct pushes, since a pull
+ * request needs a base branch. Returns the updated project, or undefined when nothing changed.
+ */
+export async function repairProjectBranch(project: Project): Promise<Project | undefined> {
+  if (!needsBranchRepair(project.defaultBranch) || !fs.existsSync(path.join(project.path, '.git'))) return undefined;
+  const found = await detectDefaultBranch(project.path);
+  return { ...project, defaultBranch: found.branch, pushMode: found.empty ? 'direct' : project.pushMode };
 }
 
 /**
@@ -179,9 +231,13 @@ export async function gitUserName(repoPath?: string): Promise<string> {
   return name;
 }
 
-/** Branch used in pull-request mode: pm-hub/<github login or git name>. */
-export async function workBranchFor(project: Project): Promise<string> {
+/**
+ * Branch used in pull-request mode: pm-hub/<github login or git name>. An empty repo has no base
+ * branch to open a pull request against, so pushes go straight to the default branch until it exists.
+ */
+export async function workBranchFor(project: Project, remoteEmpty?: boolean): Promise<string> {
   if (project.pushMode !== 'pull-request') return project.defaultBranch;
+  if (remoteEmpty ?? (await remoteIsEmpty(project.path))) return project.defaultBranch;
   const who = (await ghUserLogin()) || (await gitUserName(project.path));
   return `pm-hub/${who.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '') || 'pm'}`;
 }
@@ -215,8 +271,9 @@ async function compareBase(project: Project, workBranch: string): Promise<string
 }
 
 export async function syncStatus(project: Project, opts: { fetch?: boolean; forceFetch?: boolean } = {}): Promise<SyncStatus> {
-  const workBranch = await workBranchFor(project);
   const fetched = opts.fetch ? await fetchRemote(project, opts.forceFetch) : lastFetch.get(project.id);
+  const remoteEmpty = await remoteIsEmpty(project.path);
+  const workBranch = await workBranchFor(project, remoteEmpty);
   const st = await git(project.path, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=all']);
   if (st.code !== 0) {
     return {
@@ -244,8 +301,11 @@ export async function syncStatus(project: Project, opts: { fetch?: boolean; forc
   const hasBase = await refExists(project.path, base);
   let unpushed: UnpushedCommit[] = [];
   let behind = 0;
-  if (hasBase) {
-    const log = await git(project.path, ['log', `${base}..HEAD`, '--format=%x1e%H%x1f%s', '--name-only', '--no-renames']);
+  // An empty GitHub repo has nothing to compare with: every local commit is still to be pushed.
+  const hasCommits = (await git(project.path, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code === 0;
+  const range = hasBase ? `${base}..HEAD` : remoteEmpty && hasCommits ? 'HEAD' : undefined;
+  if (range) {
+    const log = await git(project.path, ['log', range, '--format=%x1e%H%x1f%s', '--name-only', '--no-renames']);
     unpushed = log.stdout
       .split('\x1e')
       .filter((c) => c.trim())
@@ -254,6 +314,8 @@ export async function syncStatus(project: Project, opts: { fetch?: boolean; forc
         const [sha, subject] = head.split('\x1f');
         return { sha, subject, files: rest.map((f) => f.trim()).filter(Boolean) };
       });
+  }
+  if (hasBase) {
     const b = await git(project.path, ['rev-list', '--count', `HEAD..origin/${project.defaultBranch}`]);
     behind = Number(b.stdout.trim()) || 0;
   }
@@ -264,9 +326,10 @@ export async function syncStatus(project: Project, opts: { fetch?: boolean; forc
     unpushed: unpushedFiles.size || (unpushed.length ? unpushed.length : 0),
     behind,
     hasUpstream: hasBase,
+    remoteEmpty,
   });
   let pullRequestUrl: string | undefined;
-  if (project.pushMode === 'pull-request' && (await refExists(project.path, `origin/${workBranch}`))) {
+  if (project.pushMode === 'pull-request' && !remoteEmpty && (await refExists(project.path, `origin/${workBranch}`))) {
     pullRequestUrl = await findOpenPullRequest(project.path, workBranch).catch(() => undefined);
   }
   return {
@@ -286,6 +349,7 @@ export async function syncStatus(project: Project, opts: { fetch?: boolean; forc
     otherChanges,
     rebaseInProgress: rebaseInProgress(project.path),
     pullRequestUrl,
+    remoteEmpty,
   };
 }
 
@@ -390,16 +454,47 @@ async function rebaseOnto(project: Project, strategyOurs: boolean): Promise<Sync
   return null;
 }
 
+export const EMPTY_REPO_PULL_NOTE = 'This repo is empty on GitHub, so there is nothing to pull yet.';
+
 export async function pullLatest(project: Project): Promise<SyncResult> {
   return withProjectLock(project.id, async () => {
     const fetched = await fetchRemote(project, true);
     if (fetched.error) return { ok: false, kind: 'offline', message: fetched.error };
+    if (await remoteIsEmpty(project.path)) return { ok: true, kind: 'nothing', message: EMPTY_REPO_PULL_NOTE };
     const before = (await git(project.path, ['rev-parse', 'HEAD'])).stdout.trim();
     const fail = await rebaseOnto(project, false);
     if (fail) return fail;
     const after = (await git(project.path, ['rev-parse', 'HEAD'])).stdout.trim();
     return { ok: true, message: before === after ? 'Already up to date with GitHub.' : 'Pulled the latest changes from GitHub.' };
   });
+}
+
+/**
+ * First push to an empty GitHub repo: there's no branch to rebase onto or to open a pull request
+ * against, so the commits go straight to the default branch, which this push creates.
+ */
+async function pushFirstBranch(project: Project): Promise<SyncResult> {
+  const repo = project.path;
+  const branch = project.defaultBranch;
+  if ((await git(repo, ['rev-parse', '--verify', '--quiet', 'HEAD'])).code !== 0) {
+    return { ok: true, kind: 'nothing', message: 'Nothing to push yet. File something in pm/ first.' };
+  }
+  const cur = (await git(repo, ['symbolic-ref', '--short', 'HEAD'])).stdout.trim();
+  if (cur !== branch) {
+    // e.g. an older version switched to a pm-hub/<user> branch; carry its commits over to the default branch
+    const co = await git(repo, ['checkout', '-B', branch]);
+    if (co.code !== 0) return { ok: false, kind: 'other', message: explainGitError(co.stderr).message, detail: co.stderr.trim() };
+  }
+  const p = await git(repo, ['push', '-u', 'origin', `HEAD:refs/heads/${branch}`], { network: true });
+  if (p.code !== 0) {
+    const e = explainGitError(p.stderr, 'push');
+    return { ok: false, kind: e.kind, message: e.message, detail: p.stderr.trim().slice(-2000) };
+  }
+  lastFetch.delete(project.id);
+  await fetchRemote(project, true);
+  await git(repo, ['symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${branch}`]);
+  const sha = (await git(repo, ['rev-parse', 'HEAD'])).stdout.trim();
+  return { ok: true, message: `Created the ${branch} branch on GitHub with your pm folder.`, commitUrl: `${project.url}/commit/${sha}` };
 }
 
 /** Stage only pm/, commit, pull --rebase, push. Nothing outside pm/ is ever staged. */
@@ -430,7 +525,9 @@ export async function pushToGitHub(project: Project, message: string, opts: { ke
     const fetched = await fetchRemote(project, true);
     if (fetched.error) return { ok: false, kind: 'offline', message: fetched.error };
 
-    const workBranch = await workBranchFor(project);
+    if (await remoteIsEmpty(repo)) return pushFirstBranch(project);
+
+    const workBranch = await workBranchFor(project, false);
     const base = await compareBase(project, workBranch);
     const ahead = Number((await git(repo, ['rev-list', '--count', `${base}..HEAD`])).stdout.trim()) || 0;
     if (ahead === 0 && project.pushMode === 'direct') {

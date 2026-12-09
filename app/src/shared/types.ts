@@ -116,6 +116,8 @@ export interface SyncStatus {
   otherChanges: number;
   rebaseInProgress: boolean;
   pullRequestUrl?: string;
+  /** The GitHub repo has no branches yet. The first push creates the default branch; pull requests need it to exist. */
+  remoteEmpty?: boolean;
 }
 
 export interface SyncResult {

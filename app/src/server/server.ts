@@ -7,7 +7,10 @@ import multer from 'multer';
 import { Store } from './store.js';
 import {
   cloneRepo,
-  defaultBranchOf,
+  detectDefaultBranch,
+  initialPushMode,
+  repairProjectBranch,
+  remoteIsEmpty,
   describeChangesForCommit,
   discardFile,
   gitUserName,
@@ -20,7 +23,7 @@ import {
   syncStatus,
   fetchRemote,
 } from './git.js';
-import { cancelDeviceLogin, deviceLoginState, githubAuthStatus, startDeviceLogin } from './github.js';
+import { branchProtected, cancelDeviceLogin, deviceLoginState, githubAuthStatus, startDeviceLogin } from './github.js';
 import { claudeAuthStatus, COMMIT_SYSTEM, fallbackCommitMessage, oneShot, runAgent, stopRun, withSignature, type RunHandle } from './agent.js';
 import { parseGitHubRepo } from './pmPaths.js';
 import {
@@ -100,6 +103,23 @@ export function createServer({ store, webDir, port }: ServerOptions) {
     const line = `data: ${JSON.stringify(event)}\n\n`;
     for (const r of sse) r.write(line);
   };
+
+  // Projects saved by older versions may have "HEAD" as their branch (empty repos): fix them
+  // once at startup. API calls wait for this; it's instant when nothing needs fixing.
+  const repaired = (async () => {
+    for (const p of store.listProjects()) {
+      try {
+        const fixed = await repairProjectBranch(p);
+        if (fixed) await store.saveProject(fixed);
+      } catch (err) {
+        console.error(`Couldn't re-detect the branch of ${p.id}:`, err);
+      }
+    }
+  })();
+  app.use('/api', (req, _res, next) => {
+    if (req.path === '/events') return next();
+    repaired.then(() => next(), () => next());
+  });
 
   const getProject = (req: Request, res: Response): Project | undefined => {
     const p = store.getProject(String(req.params.id));
@@ -202,7 +222,9 @@ export function createServer({ store, webDir, port }: ServerOptions) {
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-cache' });
       const send = (o: object) => res.write(`${JSON.stringify(o)}\n`);
       if (existing && fs.existsSync(path.join(existing.path, '.git'))) {
-        send({ type: 'done', project: existing, message: 'This project is already in PM Hub.' });
+        const fixed = await repairProjectBranch(existing);
+        if (fixed) await store.saveProject(fixed);
+        send({ type: 'done', project: fixed ?? existing, message: 'This project is already in PM Hub.' });
         res.end();
         return;
       }
@@ -225,14 +247,17 @@ export function createServer({ store, webDir, port }: ServerOptions) {
         }
       }
       await prepareClone(dest);
+      send({ type: 'progress', message: 'Checking the default branch…' });
+      const branch = await detectDefaultBranch(dest);
+      const protectedBranch = branch.empty ? undefined : await branchProtected(parsed.owner, parsed.repo, branch.branch);
       const project: Project = {
         id,
         owner: parsed.owner,
         repo: parsed.repo,
         url,
         path: dest,
-        defaultBranch: await defaultBranchOf(dest),
-        pushMode: existing?.pushMode ?? 'direct',
+        defaultBranch: branch.branch,
+        pushMode: initialPushMode({ empty: branch.empty, protectedBranch, previous: existing?.pushMode }),
         addedAt: new Date().toISOString(),
       };
       await store.saveProject(project);
@@ -246,6 +271,12 @@ export function createServer({ store, webDir, port }: ServerOptions) {
     wrap(async (req, res) => {
       const p = getProject(req, res);
       if (!p) return;
+      if (req.body?.pushMode === 'pull-request' && (await remoteIsEmpty(p.path))) {
+        res.status(400).json({
+          error: `A pull request needs a ${p.defaultBranch} branch on GitHub to merge into, and this repo is still empty. Push once to create it, then switch to pull requests.`,
+        });
+        return;
+      }
       if (req.body?.pushMode === 'direct' || req.body?.pushMode === 'pull-request') p.pushMode = req.body.pushMode;
       await store.saveProject(p);
       res.json(p);
