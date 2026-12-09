@@ -1,0 +1,11 @@
+{
+  "name": "pm-hub-signin",
+  "private": true,
+  "type": "module",
+  "description": "Sign in with GitHub service for PM Reference Hub (Cloudflare Worker)",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  }
+}

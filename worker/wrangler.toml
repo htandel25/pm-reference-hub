@@ -1,0 +1,16 @@
+# Cloudflare Worker for "Sign in with GitHub" on PM Reference Hub.
+# Setup steps: ../docs/SIGN-IN-SETUP.md
+name = "pm-hub-signin"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Where to send people back after sign-in (the GitHub Pages URL).
+PAGE_URL = "https://htandel25.github.io/pm-reference-hub/"
+# "repo" for a GitHub OAuth App. For a GitHub App set this to "" (GitHub Apps have no scopes).
+SCOPE = "repo"
+
+# Not stored here. Set them once with:
+#   npx wrangler secret put CLIENT_ID
+#   npx wrangler secret put CLIENT_SECRET
+# Optional: REDIRECT_URI (defaults to https://<this worker>/callback).

@@ -4,11 +4,13 @@ A single web page that lets a project manager add reference material to a projec
 
 Live page: https://htandel25.github.io/pm-reference-hub/
 
-It is one static `index.html`: no build step, no server, no backend.
+It is one static `index.html`: no build step, no server, no backend. The optional **Sign in with GitHub** button uses a small Cloudflare Worker in [`worker/`](worker) for the OAuth handshake only.
 
 ## What it does
 
-- **Connect** to a repo with its link, your GitHub username and a fine-grained access token. The page checks the repo exists and that the token can write to it.
+- **Sign in with GitHub** (when set up), or paste an access token instead. After sign-in your username is filled in for you.
+- **Connect** to a repo with its link. The page checks the repo exists and that you can write to it.
+- **Sign out** removes the token from the page and this computer.
 - **Add a reference** in one of three ways:
   - **Files**: drop or pick any files (PDF, Word, images, spreadsheets…), up to 50 MB each.
   - **Text note**: a title and a note, saved as a dated Markdown file.
@@ -20,11 +22,17 @@ It is one static `index.html`: no build step, no server, no backend.
 
 ## How a PM uses it
 
-1. Open the page.
-2. Create a token (one time, see below) and paste it in, with the repo link and your GitHub username.
-3. Tick **Remember the token on this computer** if you don't want to paste it each time.
-4. Click **Connect**.
-5. Choose **Files**, **Text note** or **Link**, fill it in, optionally set a subfolder, and click **Add to GitHub**.
+1. Open the page and paste the repo link.
+2. Click **Sign in with GitHub** and approve. You come back signed in and connected.
+   - No sign-in button, or prefer a token? Open **Use an access token instead**, create a token (one time, see below), paste it, and click **Connect**.
+3. Tick **Remember the token on this computer** if you don't want to sign in or paste a token each time.
+4. Choose **Files**, **Text note** or **Link**, fill it in, optionally set a subfolder, and click **Add to GitHub**.
+
+### Which token?
+
+- **Sign in with GitHub** works for every repo you can write to, including private repos on someone else's personal account where you are a collaborator.
+- A **fine-grained token** is the narrowest option, but it can only reach repos owned by you or by an organisation. It **cannot** reach a repo on another person's personal account (GitHub answers "Repo not found"), even if you are a collaborator.
+- A **classic token** with the `repo` scope works for those repos too (https://github.com/settings/tokens/new?scopes=repo), but it can reach every repo you can access, so give it a short expiry.
 
 ### Creating a fine-grained token
 
@@ -38,9 +46,20 @@ It is one static `index.html`: no build step, no server, no backend.
 ## Where your token goes
 
 - The token stays in your browser. It is sent only to `api.github.com`, over HTTPS, to read and write the repo you connected.
-- It is never sent to this page's host or to anyone else; the page has no server.
+- It is never sent to this page's host or to anyone else; the page has no server. With Sign in with GitHub, the sign-in Worker receives the token from GitHub once and passes it straight to your browser in the URL fragment (never the query string); it does not store it.
 - If you tick **Remember the token on this computer**, it is kept in this browser's local storage on this computer only. Untick it and connect again to forget it, or clear the site's data.
 - Use a token limited to one repo with Contents: Read and write, and give it an expiry date. You can revoke it on GitHub at any time.
+
+## Setting up Sign in with GitHub (page owner, one time)
+
+The button stays disabled until the page owner sets it up:
+
+1. `cd worker`, then `npx wrangler login` and `npx wrangler deploy` (free Cloudflare account). Note the Worker URL.
+2. Create a GitHub OAuth App at https://github.com/settings/developers with homepage `https://htandel25.github.io/pm-reference-hub/` and callback URL `<Worker URL>/callback`.
+3. `npx wrangler secret put CLIENT_ID` and `npx wrangler secret put CLIENT_SECRET` with the app's values.
+4. Set `const SIGNIN_URL = '<Worker URL>';` at the top of the script in `index.html`, then commit and push.
+
+Full steps, troubleshooting, and the narrower GitHub App alternative: [docs/SIGN-IN-SETUP.md](docs/SIGN-IN-SETUP.md).
 
 ## Hosting
 

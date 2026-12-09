@@ -1,0 +1,4 @@
+# Copy to .dev.vars for `npx wrangler dev` (never commit .dev.vars).
+CLIENT_ID=your-client-id
+CLIENT_SECRET=your-client-secret
+PAGE_URL=http://localhost:8765/index.html

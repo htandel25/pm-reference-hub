@@ -108,6 +108,16 @@
   a { color: var(--link); text-underline-offset: 2px; }
   a:hover { color: var(--text); }
   .locked { opacity: .45; pointer-events: none; }
+  .signin { margin: 0 0 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  .signin-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .who { font-size: 16px; overflow-wrap: anywhere; }
+  .note { margin: 8px 0 0; font-size: 14px; }
+  [hidden] { display: none !important; }
+  .tokenbox { margin-top: 16px; }
+  .tokenbox summary { cursor: pointer; color: var(--link); font-weight: 700; font-size: 14px; line-height: 24px;
+    text-decoration: underline; text-underline-offset: 2px; width: max-content; max-width: 100%; }
+  .tokenbox summary:hover { color: var(--text); }
+  .tokenbox label { margin-top: 16px; }
   @media (max-width: 560px) {
     .brand-in { min-height: 96px; }
     .logo { height: 40px; }
@@ -132,11 +142,19 @@
 
   <section class="card">
     <h2>1. Connect your project</h2>
+    <div class="signin" id="signinBox">
+      <div class="signin-row">
+        <button id="signin" type="button">Sign in with GitHub</button>
+        <span id="who" class="who" hidden>Signed in as <strong id="whoName"></strong></span>
+        <button id="signout" class="ghost" type="button" hidden>Sign out</button>
+      </div>
+      <p id="signinNote" class="hint note" hidden>Sign-in with GitHub isn't set up on this page yet. Use an access token instead.</p>
+    </div>
     <label for="repo">GitHub repo link</label>
     <input id="repo" type="url" placeholder="https://github.com/your-org/your-project">
     <div class="row">
       <div>
-        <label for="user">Your GitHub username</label>
+        <label for="user">Your GitHub username <span class="hint">(filled in when you sign in)</span></label>
         <input id="user" type="text" placeholder="jane-pm">
       </div>
       <div>
@@ -144,8 +162,11 @@
         <input id="folder" type="text" value="pm">
       </div>
     </div>
-    <label for="token">Access token <span class="hint">· a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for this repo with Contents: Read and write</span></label>
-    <input id="token" type="password" placeholder="github_pat_…" autocomplete="off">
+    <details class="tokenbox" id="tokenBox">
+      <summary>Use an access token instead</summary>
+      <label for="token">Access token <span class="hint">· a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for this repo with Contents: Read and write, or a <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=PM%20Reference%20Hub" target="_blank" rel="noopener">classic token</a> with the <code>repo</code> scope (needed when the repo is on someone else's personal account)</span></label>
+      <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
+    </details>
     <label class="check"><input id="remember" type="checkbox"> Remember the token on this computer</label>
     <div class="actions">
       <button id="connect">Connect</button>
@@ -198,6 +219,11 @@
 </main>
 
 <script>
+// ---------- config ----------
+// URL of the "Sign in with GitHub" service (the Cloudflare Worker in worker/), with no trailing path,
+// e.g. 'https://pm-hub-signin.your-subdomain.workers.dev'. Leave empty to hide sign-in. See docs/SIGN-IN-SETUP.md.
+const SIGNIN_URL = '';
+
 const $ = id => document.getElementById(id);
 const API = 'https://api.github.com';
 const state = { owner: '', repo: '', branch: '', files: [] };
@@ -208,6 +234,10 @@ function save(k, v) { try { v ? localStorage.setItem('pmhub.' + k, v) : localSto
 $('repo').value = load('repo'); $('user').value = load('user');
 $('folder').value = load('folder') || 'pm'; $('token').value = load('token');
 $('remember').checked = !!load('token');
+function session(k, v) {
+  try { if (v === undefined) return sessionStorage.getItem('pmhub.' + k) || '';
+    v ? sessionStorage.setItem('pmhub.' + k, v) : sessionStorage.removeItem('pmhub.' + k); } catch { return v === undefined ? null : undefined; }
+}
 
 // ---------- helpers ----------
 function setStatus(el, msg, kind) { el.textContent = msg; el.className = 'status ' + (kind || ''); }
@@ -248,9 +278,12 @@ async function gh(path, opts = {}) {
   return data;
 }
 function friendly(e) {
-  if (e.status === 401) return 'GitHub did not accept the token. Check it was copied fully and has not expired.';
-  if (e.status === 403) return 'The token cannot write to this repo. Give it Contents: Read and write for this repo.';
-  if (e.status === 404) return 'Repo not found. Check the link, and that the token has access to this repo.';
+  const msg = e.message || '';
+  if (e.status === 401) return 'GitHub did not accept the token. If you signed in, sign in again. If you pasted a token, check it was copied fully and has not expired.';
+  if (e.status === 403 && /OAuth App access restrictions/i.test(msg)) return 'The organisation that owns this repo has to approve this sign-in app first. Ask an organisation owner, or use an access token instead.';
+  if (e.status === 403 && /SAML/i.test(msg)) return 'This organisation uses single sign-on. Authorise this sign-in (or your token) for the organisation on GitHub, then try again.';
+  if (e.status === 403) return 'This account or token cannot write to this repo. You need write access to the repo, and a token needs Contents: Read and write (fine-grained) or the repo scope (classic).';
+  if (e.status === 404) return "Repo not found, or this account can't see it. Check the link. The repo may be private: if it belongs to someone else's personal account (not an organisation), a fine-grained token can't reach it. Use Sign in with GitHub, or a classic token with the repo scope.";
   if (e.status === 422) return 'GitHub rejected the file: ' + e.message;
   return e.message || String(e);
 }
@@ -260,9 +293,15 @@ $('connect').onclick = async () => {
   const st = $('connStatus');
   const r = parseRepo($('repo').value);
   if (!r) return setStatus(st, 'Paste a link like https://github.com/org/project', 'err');
-  if (!$('user').value.trim()) return setStatus(st, 'Add your GitHub username.', 'err');
-  if (!$('token').value.trim()) return setStatus(st, 'Add an access token (see the link above).', 'err');
+  if (!$('token').value.trim()) {
+    if (!SIGNIN_URL) $('tokenBox').open = true;
+    return setStatus(st, SIGNIN_URL ? 'Sign in with GitHub first, or use an access token instead.' : 'Add an access token (see the link above).', 'err');
+  }
   setStatus(st, 'Connecting…');
+  if (!$('user').value.trim()) {
+    try { await fillUser(); } catch (e) { return setStatus(st, friendly(e), 'err'); }
+  }
+  if (!$('user').value.trim()) return setStatus(st, 'Add your GitHub username.', 'err');
   try {
     const info = await gh(`/repos/${r.owner}/${r.repo}`);
     if (info.permissions && !info.permissions.push) throw Object.assign(new Error(''), { status: 403 });
@@ -298,6 +337,93 @@ async function refreshList() {
     ul.append(li);
   }
 }
+
+// ---------- sign in with GitHub ----------
+const AUTH_ERRORS = {
+  access_denied: 'Sign-in was cancelled on GitHub.',
+  state_mismatch: 'Sign-in expired or was started in another window. Please sign in again.',
+  missing_code: 'GitHub did not complete the sign-in. Please sign in again.',
+  bad_verification_code: 'Sign-in took too long. Please sign in again.',
+  not_configured: 'The sign-in service is not set up yet. Use an access token instead.',
+  redirect_uri_mismatch: 'Sign-in is not set up correctly (callback URL mismatch). Ask the page owner to check the setup, or use an access token instead.',
+  incorrect_client_credentials: 'Sign-in is not set up correctly (app credentials). Ask the page owner to check the setup, or use an access token instead.',
+  exchange_failed: 'Could not reach GitHub to finish signing in. Please try again.',
+};
+function showSignedIn(login) {
+  const signedIn = load('source') === 'signin' && !!$('token').value.trim();
+  $('who').hidden = !(signedIn && login);
+  $('whoName').textContent = login ? '@' + login : '';
+  $('signin').hidden = signedIn;
+  $('signout').hidden = !$('token').value.trim();
+}
+async function fillUser() {
+  const me = await gh('/user');
+  if (me && me.login) { $('user').value = me.login; save('user', me.login); }
+  return me && me.login;
+}
+function signOut(quiet) {
+  $('token').value = ''; save('token', ''); save('source', '');
+  Object.assign(state, { owner: '', repo: '', branch: '' });
+  $('addCard').classList.add('locked'); $('listCard').classList.add('locked');
+  $('existing').innerHTML = '<li class="hint">Connect to see files.</li>';
+  showSignedIn('');
+  if (!quiet) setStatus($('connStatus'), 'Signed out. The token was removed from this page and this computer.', 'ok');
+}
+$('signout').onclick = () => signOut(false);
+$('token').addEventListener('input', () => { if (load('source') === 'signin') save('source', ''); showSignedIn(''); });
+
+if (!SIGNIN_URL) {
+  $('signin').disabled = true; $('signinNote').hidden = false; $('tokenBox').open = true;
+} else {
+  $('signin').onclick = () => {
+    // Keep what the PM typed: the page is reloaded when GitHub sends them back.
+    save('repo', $('repo').value.trim()); save('folder', $('folder').value.trim());
+    session('remember', $('remember').checked ? '1' : 'no');
+    const nonce = Math.random().toString(36).slice(2);
+    session('pending', nonce);
+    location.href = SIGNIN_URL.replace(/\/+$/, '') + '/login';
+  };
+  if (load('token') && load('source') !== 'signin') $('tokenBox').open = true;
+}
+
+(async function handleSignInReturn() {
+  const st = $('connStatus');
+  if (location.hash.length > 1) {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (p.has('access_token') || p.has('auth_error')) {
+      // Remove the token from the address bar and history straight away.
+      history.replaceState(null, '', location.pathname + location.search);
+      const pending = session('pending');
+      session('pending', '');
+      const rememberPref = session('remember'); session('remember', '');
+      if (p.has('auth_error')) {
+        const code = p.get('auth_error');
+        return setStatus(st, AUTH_ERRORS[code] || `Sign-in failed (${code}). Please try again, or use an access token instead.`, 'err');
+      }
+      if (pending === '') return setStatus(st, 'Ignored a sign-in link that this page did not start. Click Sign in with GitHub.', 'err');
+      $('token').value = p.get('access_token');
+      save('source', 'signin');
+      if (rememberPref) $('remember').checked = rememberPref === '1';
+      save('token', $('remember').checked ? $('token').value.trim() : '');
+      setStatus(st, 'Signed in. Checking your GitHub account…');
+      try {
+        const login = await fillUser();
+        showSignedIn(login);
+        if (parseRepo($('repo').value)) $('connect').click();
+        else setStatus(st, `Signed in as @${login}. Paste the repo link and click Connect.`, 'ok');
+      } catch (e) {
+        signOut(true);
+        setStatus(st, 'Sign-in finished but GitHub did not accept the token: ' + friendly(e), 'err');
+      }
+      return;
+    }
+  }
+  // Saved sign-in from an earlier visit: show who is signed in.
+  if (load('source') === 'signin' && $('token').value.trim()) {
+    showSignedIn('');
+    try { showSignedIn(await fillUser()); } catch (e) { if (e.status === 401) { signOut(true); setStatus(st, 'Your sign-in has expired. Please sign in again.', 'err'); } }
+  } else showSignedIn('');
+})();
 
 // ---------- tabs ----------
 let pane = 'pFiles';
