@@ -125,3 +125,17 @@ describe("pm/-only write guard", () => {
     expect([...ws.files.keys()].every((p) => p.startsWith("pm/"))).toBe(true);
   });
 });
+
+import { attachmentPath } from "../agent/lib/attachments";
+
+describe("attachment paths", () => {
+  it("accepts the label path, absolute or relative", () => {
+    expect(attachmentPath("/workspace/.eve/attachments/ab12/notes.docx")).toBe(".eve/attachments/ab12/notes.docx");
+    expect(attachmentPath(".eve/attachments/ab12/a b.pdf")).toBe(".eve/attachments/ab12/a b.pdf");
+  });
+  it("refuses anything outside the attachments folder", () => {
+    expect(attachmentPath("/etc/passwd")).toBeNull();
+    expect(attachmentPath("/workspace/.eve/attachments/../../secrets")).toBeNull();
+    expect(attachmentPath(".eve/attachments/x/../../y")).toBeNull();
+  });
+});
