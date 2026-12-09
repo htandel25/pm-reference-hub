@@ -143,8 +143,18 @@ The panel shows:
   ![Commit message](docs/screenshots/08-commit-message.png)
 
 - **Where to push**, set per project:
-  - **Straight to main** (the default branch). Your references appear on GitHub right away.
+  - **Straight to main** (the default branch). Your references appear on GitHub right away. New projects start here, unless GitHub reports that the branch is protected.
   - **Open a pull request.** PM Hub pushes to your own `pm-hub/<your-github-login>` branch and opens a pull request with `gh`. Use this when the default branch is protected.
+
+**Empty repos.** A brand-new GitHub repo with no commits has no branch yet. PM Hub works on `main` and the Sync panel says: *"This repo is empty. Your first push will create the main branch with your pm folder."* Until that first push:
+
+- pushes go straight to `main`
+- **Pull latest** is switched off, because there's nothing to pull
+- the pull-request option is greyed out, because a pull request needs a branch to merge into
+
+After the first push, everything works as normal.
+
+![Empty repo](docs/screenshots/11-empty-repo.png)
 
 When you press **Push to GitHub**, PM Hub:
 
