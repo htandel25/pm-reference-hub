@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM Reference Hub</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1b1f24; --muted: #5f6b7a; --line: #dde2e8;
+    --accent: #2563eb; --accent-ink: #ffffff; --ok: #15803d; --err: #b91c1c; --drop: #eef3ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --card: #171b21; --text: #e6e9ee; --muted: #9aa5b4; --line: #2a313a;
+      --accent: #5b8cff; --accent-ink: #0b0e12; --ok: #4ade80; --err: #f87171; --drop: #1a2334; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  label { display: block; font-weight: 600; font-size: 13px; margin: 12px 0 4px; }
+  label:first-of-type { margin-top: 0; }
+  .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=url], textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text); font: inherit; }
+  textarea { min-height: 140px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-weight: 600;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .actions { display: flex; gap: 8px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .check { display: flex; gap: 6px; align-items: center; font-weight: 400; margin-top: 10px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tab { background: none; color: var(--muted); border-radius: 0; padding: 8px 14px; border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+  .pane { display: none; } .pane.on { display: block; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center;
+    color: var(--muted); cursor: pointer; }
+  .drop.over { background: var(--drop); border-color: var(--accent); }
+  ul.files { list-style: none; padding: 0; margin: 12px 0 0; }
+  ul.files li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0;
+    border-bottom: 1px solid var(--line); font-size: 14px; word-break: break-all; }
+  .status { font-size: 14px; margin-top: 10px; min-height: 1.5em; white-space: pre-wrap; }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  a { color: var(--accent); }
+  .locked { opacity: .45; pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PM Reference Hub</h1>
+  <p class="sub">Add files, notes and links to your project's GitHub repo. Everything lands in its <code>pm</code> folder.</p>
+
+  <section class="card">
+    <h2>1. Connect your project</h2>
+    <label for="repo">GitHub repo link</label>
+    <input id="repo" type="url" placeholder="https://github.com/your-org/your-project">
+    <div class="row">
+      <div>
+        <label for="user">Your GitHub username</label>
+        <input id="user" type="text" placeholder="jane-pm">
+      </div>
+      <div>
+        <label for="folder">Folder <span class="hint">(default pm)</span></label>
+        <input id="folder" type="text" value="pm">
+      </div>
+    </div>
+    <label for="token">Access token <span class="hint">· a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for this repo with Contents: Read and write</span></label>
+    <input id="token" type="password" placeholder="github_pat_…" autocomplete="off">
+    <label class="check"><input id="remember" type="checkbox"> Remember the token on this computer</label>
+    <div class="actions">
+      <button id="connect">Connect</button>
+      <span id="connStatus" class="status"></span>
+    </div>
+  </section>
+
+  <section class="card locked" id="addCard">
+    <h2>2. Add a reference</h2>
+    <div class="tabs">
+      <button class="tab on" data-pane="pFiles">Files</button>
+      <button class="tab" data-pane="pText">Text note</button>
+      <button class="tab" data-pane="pLink">Link</button>
+    </div>
+
+    <div class="pane on" id="pFiles">
+      <div class="drop" id="drop">Drop files here or click to choose<br><span class="hint">PDF, Word, images, spreadsheets, anything</span></div>
+      <input id="fileInput" type="file" multiple hidden>
+      <ul class="files" id="picked"></ul>
+    </div>
+
+    <div class="pane" id="pText">
+      <label for="noteTitle">Title</label>
+      <input id="noteTitle" type="text" placeholder="Kick-off meeting notes">
+      <label for="noteBody">Note</label>
+      <textarea id="noteBody" placeholder="Paste or type anything: requirements, meeting notes, client feedback…"></textarea>
+    </div>
+
+    <div class="pane" id="pLink">
+      <label for="linkUrl">Link</label>
+      <input id="linkUrl" type="url" placeholder="https://www.figma.com/…">
+      <label for="linkTitle">Title</label>
+      <input id="linkTitle" type="text" placeholder="Homepage designs">
+      <label for="linkNote">Why it matters <span class="hint">(optional)</span></label>
+      <textarea id="linkNote" style="min-height:80px"></textarea>
+    </div>
+
+    <label for="sub">Subfolder <span class="hint">(optional, e.g. meetings or designs)</span></label>
+    <input id="sub" type="text" placeholder="">
+    <div class="actions">
+      <button id="send">Add to GitHub</button>
+      <span id="sendStatus" class="status"></span>
+    </div>
+  </section>
+
+  <section class="card locked" id="listCard">
+    <h2>What's in the folder</h2>
+    <ul class="files" id="existing"><li class="hint">Connect to see files.</li></ul>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://api.github.com';
+const state = { owner: '', repo: '', branch: '', files: [] };
+
+// ---------- saved settings ----------
+function load(k) { try { return localStorage.getItem('pmhub.' + k) || ''; } catch { return ''; } }
+function save(k, v) { try { v ? localStorage.setItem('pmhub.' + k, v) : localStorage.removeItem('pmhub.' + k); } catch {} }
+$('repo').value = load('repo'); $('user').value = load('user');
+$('folder').value = load('folder') || 'pm'; $('token').value = load('token');
+$('remember').checked = !!load('token');
+
+// ---------- helpers ----------
+function setStatus(el, msg, kind) { el.textContent = msg; el.className = 'status ' + (kind || ''); }
+function parseRepo(input) {
+  const s = input.trim().replace(/\.git$/, '').replace(/\/+$/, '');
+  const m = s.match(/github\.com[/:]([^/]+)\/([^/#?]+)/i) || s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  return m ? { owner: m[1], repo: m[2] } : null;
+}
+function cleanPart(s) { return s.trim().replace(/\s+/g, '-').replace(/[^\w.\-]/g, '').replace(/^\.+/, ''); }
+function cleanPath(s) { return s.split('/').map(cleanPart).filter(Boolean).join('/'); }
+function slug(s) { return cleanPart(s.toLowerCase()).slice(0, 60) || 'note'; }
+function today() { return new Date().toISOString().slice(0, 10); }
+function stamp() { return new Date().toISOString().replace(/[-:]/g, '').slice(0, 15); }
+function folderPath() {
+  const base = cleanPath($('folder').value) || 'pm';
+  const sub = cleanPath($('sub').value);
+  return sub ? base + '/' + sub : base;
+}
+function encodePath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+function textToB64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(r.error); r.readAsDataURL(file);
+  });
+}
+async function gh(path, opts = {}) {
+  const res = await fetch(API + path, { ...opts, headers: {
+    'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+    'Authorization': 'Bearer ' + $('token').value.trim(), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) { const e = new Error((data && data.message) || res.statusText); e.status = res.status; throw e; }
+  return data;
+}
+function friendly(e) {
+  if (e.status === 401) return 'GitHub did not accept the token. Check it was copied fully and has not expired.';
+  if (e.status === 403) return 'The token cannot write to this repo. Give it Contents: Read and write for this repo.';
+  if (e.status === 404) return 'Repo not found. Check the link, and that the token has access to this repo.';
+  if (e.status === 422) return 'GitHub rejected the file: ' + e.message;
+  return e.message || String(e);
+}
+
+// ---------- connect ----------
+$('connect').onclick = async () => {
+  const st = $('connStatus');
+  const r = parseRepo($('repo').value);
+  if (!r) return setStatus(st, 'Paste a link like https://github.com/org/project', 'err');
+  if (!$('user').value.trim()) return setStatus(st, 'Add your GitHub username.', 'err');
+  if (!$('token').value.trim()) return setStatus(st, 'Add an access token (see the link above).', 'err');
+  setStatus(st, 'Connecting…');
+  try {
+    const info = await gh(`/repos/${r.owner}/${r.repo}`);
+    if (info.permissions && !info.permissions.push) throw Object.assign(new Error(''), { status: 403 });
+    Object.assign(state, { owner: info.owner.login, repo: info.name, branch: info.default_branch });
+    save('repo', $('repo').value.trim()); save('user', $('user').value.trim()); save('folder', $('folder').value.trim());
+    save('token', $('remember').checked ? $('token').value.trim() : '');
+    setStatus(st, `Connected to ${info.full_name} (branch ${info.default_branch})`, 'ok');
+    $('addCard').classList.remove('locked'); $('listCard').classList.remove('locked');
+    refreshList();
+  } catch (e) { setStatus(st, friendly(e), 'err'); }
+};
+
+async function refreshList() {
+  const ul = $('existing'); const base = cleanPath($('folder').value) || 'pm';
+  ul.innerHTML = '<li class="hint">Loading…</li>';
+  try {
+    const items = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(base)}?ref=${encodeURIComponent(state.branch)}`);
+    const list = Array.isArray(items) ? items : [items];
+    ul.innerHTML = list.length ? '' : '<li class="hint">Empty.</li>';
+    list.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
+    for (const it of list) {
+      const li = document.createElement('li');
+      const a = document.createElement('a'); a.href = it.html_url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = (it.type === 'dir' ? '📁 ' : '📄 ') + it.name;
+      const s = document.createElement('span'); s.className = 'hint';
+      s.textContent = it.type === 'dir' ? 'folder' : (it.size / 1024).toFixed(1) + ' KB';
+      li.append(a, s); ul.append(li);
+    }
+  } catch (e) {
+    ul.innerHTML = '';
+    const li = document.createElement('li'); li.className = 'hint';
+    li.textContent = e.status === 404 ? `No ${base} folder yet. It is created with your first upload.` : friendly(e);
+    ul.append(li);
+  }
+}
+
+// ---------- tabs ----------
+let pane = 'pFiles';
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
+  pane = t.dataset.pane;
+});
+
+// ---------- file picking ----------
+const drop = $('drop');
+drop.onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => addFiles(e.target.files);
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+function addFiles(list) { state.files.push(...list); renderPicked(); $('fileInput').value = ''; }
+function renderPicked() {
+  const ul = $('picked'); ul.innerHTML = '';
+  state.files.forEach((f, i) => {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
+    const x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'Remove'; x.style.padding = '2px 8px';
+    x.onclick = () => { state.files.splice(i, 1); renderPicked(); };
+    li.append(n, x); ul.append(li);
+  });
+}
+
+// ---------- upload ----------
+async function freePath(path) {
+  try {
+    await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(state.branch)}`);
+    const dot = path.lastIndexOf('.'); const slash = path.lastIndexOf('/');
+    return dot > slash ? `${path.slice(0, dot)}-${stamp()}${path.slice(dot)}` : `${path}-${stamp()}`;
+  } catch (e) { if (e.status === 404) return path; throw e; }
+}
+async function put(path, b64, what) {
+  const final = await freePath(path);
+  const user = $('user').value.trim();
+  const res = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(final)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message: `PM reference: ${what} (added by ${user})`, content: b64, branch: state.branch })
+  });
+  return res.content.html_url;
+}
+
+$('send').onclick = async () => {
+  const st = $('sendStatus'); const btn = $('send');
+  const dir = folderPath(); const user = $('user').value.trim();
+  const jobs = [];
+  if (pane === 'pFiles') {
+    if (!state.files.length) return setStatus(st, 'Choose at least one file.', 'err');
+    const big = state.files.find(f => f.size > 50 * 1024 * 1024);
+    if (big) return setStatus(st, `${big.name} is over 50 MB. GitHub cannot take it this way.`, 'err');
+    for (const f of state.files) jobs.push({ what: f.name, path: `${dir}/${cleanPart(f.name) || 'file'}`, b64: () => fileToB64(f) });
+  } else if (pane === 'pText') {
+    const title = $('noteTitle').value.trim(), body = $('noteBody').value.trim();
+    if (!title || !body) return setStatus(st, 'Add a title and the note.', 'err');
+    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n${body}\n`;
+    jobs.push({ what: title, path: `${dir}/${today()}-${slug(title)}.md`, b64: async () => textToB64(md) });
+  } else {
+    const url = $('linkUrl').value.trim(), title = $('linkTitle').value.trim() || url, note = $('linkNote').value.trim();
+    if (!/^https?:\/\//i.test(url)) return setStatus(st, 'Add a link starting with http:// or https://', 'err');
+    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n**Link:** <${url}>\n${note ? `\n${note}\n` : ''}`;
+    jobs.push({ what: `link ${title}`, path: `${dir}/${today()}-link-${slug(title)}.md`, b64: async () => textToB64(md) });
+  }
+  btn.disabled = true;
+  const done = [], failed = [];
+  for (const [i, j] of jobs.entries()) {
+    setStatus(st, `Adding ${i + 1} of ${jobs.length}: ${j.what}…`);
+    try { done.push(await put(j.path, await j.b64(), j.what)); }
+    catch (e) { failed.push(`${j.what}: ${friendly(e)}`); }
+  }
+  btn.disabled = false;
+  if (failed.length) setStatus(st, `Added ${done.length} of ${jobs.length}.\n` + failed.join('\n'), 'err');
+  else {
+    setStatus(st, `Added ${done.length} to ${dir} ✓`, 'ok');
+    if (pane === 'pFiles') { state.files = []; renderPicked(); }
+    if (pane === 'pText') { $('noteTitle').value = ''; $('noteBody').value = ''; }
+    if (pane === 'pLink') { $('linkUrl').value = ''; $('linkTitle').value = ''; $('linkNote').value = ''; }
+  }
+  refreshList();
+};
+</script>
+</body>
+</html>
