@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { query, type Options, type Query, type SDKMessage, type SDKUserMessage, type HookCallback } from '@anthropic-ai/claude-agent-sdk';
-import { createPmServer, pmToolId, PM_TOOL_NAMES, PM_SERVER } from './pmTools.js';
-import { BLOCKED_TOOLS, BUILTIN_TOOLS, READ_ONLY_TOOLS, decideToolUse } from './policy.js';
+import { createPmServer, PM_SERVER } from './pmTools.js';
+import { BLOCKED_TOOLS, BUILTIN_TOOLS, decideToolUse } from './policy.js';
 import { isoDate } from './pmPaths.js';
 import type { Attachment, ClaudeAuthStatus, Effort, Project, StreamEvent } from '../shared/types.js';
 
@@ -33,7 +33,7 @@ Be faithful to the source: never invent owners, dates or decisions. Plain, short
 
 ## Answering questions
 For questions like "what did the client decide about the footer?", search pm/ (search_pm, Grep, Read), answer briefly, and cite the files you used as links like [decision note](pm/decisions/2026-12-02-footer.md). Say clearly when nothing in pm/ answers it.
-You may read the rest of the repo for context, but only ever write inside pm/.
+You may read the rest of the repo for context, but only ever write inside pm/. (PM Hub often keeps a light copy with only pm/ and the top-level files, so code folders may be absent; that's expected.)
 
 ## Rules you cannot break
 - Only write inside pm/. Writes anywhere else are blocked.
@@ -45,14 +45,21 @@ Talk like a helpful colleague: brief, warm, no jargon about git. When you file t
 }
 
 /** Human label for a tool step shown in the chat, e.g. "Saved pm/meetings/2026-12-09-kickoff.md". */
-export function toolLabel(name: string, input: unknown, result?: string, isError?: boolean): string {
+export function toolLabel(name: string, input: unknown, result?: string, isError?: boolean, repoRoot?: string): string {
   const i = (input ?? {}) as Record<string, unknown>;
-  const short = (p: unknown) => String(p ?? '').replace(/\\/g, '/').replace(/^.*?\/(pm\/)/, '$1');
+  const root = repoRoot?.replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
+  const short = (p: unknown) => {
+    const s = String(p ?? '').replace(/\\/g, '/');
+    if (root && s.toLowerCase().startsWith(`${root}/`)) return s.slice(root.length + 1);
+    return s.replace(/^.*?\/(pm\/)/, '$1');
+  };
   const base = name.startsWith(`mcp__${PM_SERVER}__`) ? name.slice(`mcp__${PM_SERVER}__`.length) : name;
   const firstLine = result?.split('\n')[0]?.trim();
   if (isError) {
-    const why = firstLine ? `: ${firstLine.replace(/^Error:\s*/i, '')}` : '';
-    return `Blocked ${base === 'Write' || base === 'Edit' ? `writing ${short(i.file_path)}` : base}${why}`.slice(0, 200);
+    const why = firstLine ? `: ${firstLine.replace(/^(Error:\s*|PreToolUse:\w+ hook error:\s*)/i, '')}` : '';
+    const blocked = /hook error|only write inside|not available in PM Hub|does not run shell|can only read files|never allowed/i.test(result ?? '');
+    const what = base === 'Write' || base === 'Edit' ? `writing ${short(i.file_path)}` : base.replace(/_/g, ' ');
+    return `${blocked ? 'Blocked' : "Couldn't finish"} ${what}${why}`.slice(0, 200);
   }
   switch (base) {
     case 'save_reference':
@@ -143,11 +150,12 @@ function explainAgentError(raw: string): { message: string; kind: 'auth' | 'othe
   return { kind: 'other', message: raw.slice(0, 600) || 'Something went wrong talking to Claude.' };
 }
 
-export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }> {
-  const repoRoot = o.project.path;
-  const attachmentMap = new Map(o.allAttachments.map((a) => [a.id, a]));
-  const pmServer = createPmServer({ project: o.project, attachments: attachmentMap, addedBy: o.pmName, onWrite: o.onWrite });
-
+/**
+ * The write guard, applied twice: canUseTool and a PreToolUse hook both ask decideToolUse, so a
+ * write outside pm/ is refused even if one layer is bypassed. No allowedTools on purpose: bare
+ * entries there would skip canUseTool.
+ */
+export function guardOptions(repoRoot: string): Pick<Options, 'tools' | 'disallowedTools' | 'permissionMode' | 'canUseTool' | 'hooks'> {
   const guardHook: HookCallback = async (input) => {
     if (input.hook_event_name !== 'PreToolUse') return {};
     const d = decideToolUse(repoRoot, input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>);
@@ -156,6 +164,22 @@ export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: d.reason },
     };
   };
+  return {
+    tools: BUILTIN_TOOLS,
+    disallowedTools: BLOCKED_TOOLS,
+    permissionMode: 'default',
+    canUseTool: async (toolName, input) => {
+      const d = decideToolUse(repoRoot, toolName, input);
+      return d.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: d.reason ?? 'Not allowed.' };
+    },
+    hooks: { PreToolUse: [{ hooks: [guardHook], onFailure: 'block' }] },
+  };
+}
+
+export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }> {
+  const repoRoot = o.project.path;
+  const attachmentMap = new Map(o.allAttachments.map((a) => [a.id, a]));
+  const pmServer = createPmServer({ project: o.project, attachments: attachmentMap, addedBy: o.pmName, onWrite: o.onWrite });
 
   let stderr = '';
   const abort = new AbortController();
@@ -165,15 +189,7 @@ export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }
     effort: o.effort,
     thinking: { type: 'adaptive' },
     systemPrompt: systemPrompt({ project: o.project, pmName: o.pmName, today: isoDate() }),
-    tools: BUILTIN_TOOLS,
-    allowedTools: [...READ_ONLY_TOOLS, ...PM_TOOL_NAMES.map(pmToolId)],
-    disallowedTools: BLOCKED_TOOLS,
-    permissionMode: 'default',
-    canUseTool: async (toolName, input) => {
-      const d = decideToolUse(repoRoot, toolName, input);
-      return d.allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: d.reason ?? 'Not allowed.' };
-    },
-    hooks: { PreToolUse: [{ hooks: [guardHook], onFailure: 'block' }] },
+    ...guardOptions(repoRoot),
     mcpServers: { [PM_SERVER]: pmServer },
     settingSources: [],
     includePartialMessages: true,
@@ -231,7 +247,7 @@ export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }
               o.onEvent({ type: 'text', text: block.text });
             } else if (block.type === 'tool_use') {
               toolNames.set(block.id, { name: block.name, input: block.input });
-              o.onEvent({ type: 'tool_start', id: block.id, name: block.name, label: toolLabel(block.name, block.input), input: block.input });
+              o.onEvent({ type: 'tool_start', id: block.id, name: block.name, label: toolLabel(block.name, block.input, undefined, false, repoRoot), input: block.input });
             }
           }
           break;
@@ -253,7 +269,7 @@ export async function runAgent(o: RunAgentOptions): Promise<{ stopped: boolean }
             o.onEvent({
               type: 'tool_end',
               id: block.tool_use_id,
-              label: toolLabel(t?.name ?? 'tool', t?.input, text || 'done', isError),
+              label: toolLabel(t?.name ?? 'tool', t?.input, text || 'done', isError, repoRoot),
               result: text.slice(0, 4000),
               isError,
             });

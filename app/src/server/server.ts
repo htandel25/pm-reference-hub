@@ -132,7 +132,7 @@ export function createServer({ store, webDir, port }: ServerOptions) {
   app.get(
     '/api/state',
     wrap(async (_req, res) => {
-      res.json({ settings: store.publicSettings(), projects: store.listProjects(), models: MODELS, efforts: EFFORTS });
+      res.json({ settings: store.publicSettings(), projects: store.listProjects(), gitUser: await gitUserName() });
     }),
   );
 
@@ -216,8 +216,8 @@ export function createServer({ store, webDir, port }: ServerOptions) {
       const dest = path.join(store.projectsDir(), id);
       if (fs.existsSync(dest) && !fs.existsSync(path.join(dest, '.git'))) await fsp.rm(dest, { recursive: true, force: true });
       if (!fs.existsSync(dest)) {
-        send({ type: 'progress', message: `Downloading ${parsed.owner}/${parsed.repo}…` });
-        const r = await cloneRepo(`${url}.git`, dest, (line) => send({ type: 'progress', message: line }));
+        send({ type: 'progress', message: `Downloading ${parsed.owner}/${parsed.repo}${req.body?.full === true ? '' : ' (pm/ and top-level files)'}…` });
+        const r = await cloneRepo(`${url}.git`, dest, { full: req.body?.full === true, onProgress: (line) => send({ type: 'progress', message: line }) });
         if (!r.ok) {
           send({ type: 'error', kind: r.error.kind, message: r.error.message, detail: r.raw.slice(-1500) });
           res.end();
@@ -492,7 +492,7 @@ export function createServer({ store, webDir, port }: ServerOptions) {
       const p = getProject(req, res);
       if (!p) return;
       try {
-        res.json(await previewFile(p, String(req.query.path ?? '')));
+        res.json(await previewFile(p, String(req.query.path ?? ''), { preferText: req.query.view === '1' }));
       } catch (err) {
         res.status(400).json({ error: (err as Error).message });
       }

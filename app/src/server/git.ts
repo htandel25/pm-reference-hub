@@ -98,25 +98,40 @@ export function projectId(owner: string, repo: string): string {
   return `${owner}__${repo}`.replace(/[^A-Za-z0-9_.-]/g, '_');
 }
 
+/**
+ * Download a project. By default this is a light copy: git history without file contents ("blobless"),
+ * with only pm/ and the top-level files checked out ("sparse"). A multi-GB code repo then takes seconds,
+ * and PM Hub never needs the rest because it only ever commits pm/. `full` downloads everything.
+ */
 export async function cloneRepo(
   url: string,
   dest: string,
-  onProgress?: (line: string) => void,
+  opts: { full?: boolean; onProgress?: (line: string) => void } = {},
 ): Promise<{ ok: true } | { ok: false; error: ExplainedError; raw: string }> {
   await fsp.mkdir(path.dirname(dest), { recursive: true });
-  const r = await git(path.dirname(dest), ['clone', '--progress', url, dest], {
-    network: true,
-    timeoutMs: 30 * 60_000,
-    onStderr: (chunk) => {
-      const line = chunk.split(/[\r\n]+/).filter(Boolean).pop();
-      if (line) onProgress?.(line.trim());
-    },
-  });
-  if (r.code !== 0) {
+  const onStderr = (chunk: string) => {
+    const line = chunk.split(/[\r\n]+/).filter(Boolean).pop();
+    if (line) opts.onProgress?.(line.trim());
+  };
+  const args = opts.full ? ['clone', '--progress', url, dest] : ['clone', '--progress', '--filter=blob:none', '--sparse', url, dest];
+  const r = await git(path.dirname(dest), args, { network: true, timeoutMs: 60 * 60_000, onStderr });
+  let failed = r.code !== 0 ? r : undefined;
+  if (!failed && !opts.full) {
+    opts.onProgress?.('Getting the pm/ folder…');
+    const s = await git(dest, ['sparse-checkout', 'set', '--cone', PM_ROOT], { network: true, timeoutMs: 30 * 60_000, onStderr });
+    if (s.code !== 0) failed = s;
+  }
+  if (failed) {
     await fsp.rm(dest, { recursive: true, force: true }).catch(() => {});
-    return { ok: false, error: explainGitError(r.stderr, 'clone'), raw: r.stderr };
+    return { ok: false, error: explainGitError(failed.stderr, 'clone'), raw: failed.stderr };
   }
   return { ok: true };
+}
+
+/** True when the clone only has pm/ and top-level files checked out. */
+export async function isLightCopy(repoPath: string): Promise<boolean> {
+  const r = await git(repoPath, ['config', '--get', 'core.sparseCheckout']);
+  return r.stdout.trim() === 'true';
 }
 
 export async function defaultBranchOf(repoPath: string): Promise<string> {
@@ -145,6 +160,12 @@ export async function prepareClone(repoPath: string): Promise<void> {
   await ensureLine('exclude', `/${INBOX_DIR}/`);
   await ensureLine('attributes', `${PM_ROOT}/**/INDEX.md merge=union`);
   await ensureLine('attributes', `${PM_ROOT}/INDEX.md merge=union`);
+  // When the PM signed in with the GitHub CLI, let every git command in this clone use it
+  // (including the on-demand downloads of a light copy). Stored in this clone's own .git/config only.
+  if ((await gitCredentialArgs()).length) {
+    await git(repoPath, ['config', '--local', '--replace-all', 'credential.https://github.com.helper', '']);
+    await git(repoPath, ['config', '--local', '--add', 'credential.https://github.com.helper', '!gh auth git-credential']);
+  }
 }
 
 // ---------------- who is the PM ----------------
@@ -286,7 +307,7 @@ function assertPmPath(project: Project, rel: string): string {
   return g.relative!;
 }
 
-export async function previewFile(project: Project, rel: string): Promise<FilePreview> {
+export async function previewFile(project: Project, rel: string, opts: { preferText?: boolean } = {}): Promise<FilePreview> {
   const relative = assertPmPath(project, rel);
   const abs = path.join(project.path, relative);
   const status = await syncStatus(project);
@@ -303,7 +324,7 @@ export async function previewFile(project: Project, rel: string): Promise<FilePr
   }
   const tracked = (await git(project.path, ['ls-files', '--error-unmatch', '--', relative])).code === 0;
   const looksText = TEXT_EXT.test(relative);
-  if (looksText && (tracked || inCommits || !exists)) {
+  if (looksText && (tracked || inCommits || !exists) && !(opts.preferText && exists)) {
     const base = await compareBase(project, status.workBranch);
     const against = (await refExists(project.path, base)) ? base : 'HEAD';
     const d = await git(project.path, ['diff', '--no-color', '--no-ext-diff', against, '--', relative]);
