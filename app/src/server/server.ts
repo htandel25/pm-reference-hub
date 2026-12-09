@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import multer from 'multer';
 import { Store } from './store.js';
@@ -59,6 +60,16 @@ function titleFrom(text: string, attachments: Attachment[]): string {
   return 'New chat';
 }
 
+/** PM Hub's version, from app/package.json (dist/server/ and src/server/ are both two levels down). */
+export const PM_HUB_VERSION: string = (() => {
+  try {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    return (JSON.parse(fs.readFileSync(path.resolve(here, '..', '..', 'package.json'), 'utf8')) as { version?: string }).version ?? 'dev';
+  } catch {
+    return 'dev';
+  }
+})();
+
 function safeFileName(name: string): string {
   const base = path.basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\s+/g, ' ').trim();
   return base.slice(-120) || 'file';
@@ -88,6 +99,11 @@ export function createServer({ store, webDir, port }: ServerOptions) {
     next();
   });
   app.use(express.json({ limit: '2mb' }));
+
+  // Lets a launcher tell that PM Hub (and not something else) is already running on this port.
+  app.get('/api/health', (_req, res) => {
+    res.json({ app: 'pm-hub', version: PM_HUB_VERSION });
+  });
 
   const upload = multer({
     storage: multer.diskStorage({ destination: path.join(store.dataDir, 'uploads-tmp') }),
