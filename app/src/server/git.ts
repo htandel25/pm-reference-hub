@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { run, type RunResult } from './exec.js';
-import { gitCredentialArgs, ghUserLogin, createPullRequest, findOpenPullRequest } from './github.js';
+import { gitCredentialArgs, ghInstalled, ghUserLogin, createPullRequest, findOpenPullRequest } from './github.js';
 import { parsePorcelainV2, changesUnder, summariseSync, chooseDefaultBranch, parseLsRemoteSymref, needsBranchRepair } from './gitStatus.js';
 import { checkPmWrite, PM_ROOT } from './pmPaths.js';
 import type { FilePreview, Project, PushMode, SyncResult, SyncStatus, UnpushedCommit } from '../shared/types.js';
@@ -19,7 +19,8 @@ const GIT_ENV: NodeJS.ProcessEnv = {
 };
 
 export async function git(cwd: string, args: string[], opts: { network?: boolean; timeoutMs?: number; onStderr?: (s: string) => void } = {}): Promise<RunResult> {
-  const pre = opts.network ? await gitCredentialArgs() : [];
+  // Always, not only for network commands: a light copy downloads files on demand during local commands too.
+  const pre = await gitCredentialArgs();
   return run('git', [...pre, ...args], {
     cwd,
     env: GIT_ENV,
@@ -212,11 +213,11 @@ export async function prepareClone(repoPath: string): Promise<void> {
   await ensureLine('exclude', `/${INBOX_DIR}/`);
   await ensureLine('attributes', `${PM_ROOT}/**/INDEX.md merge=union`);
   await ensureLine('attributes', `${PM_ROOT}/INDEX.md merge=union`);
-  // When the PM signed in with the GitHub CLI, let every git command in this clone use it
-  // (including the on-demand downloads of a light copy). Stored in this clone's own .git/config only.
-  if ((await gitCredentialArgs()).length) {
-    await git(repoPath, ['config', '--local', '--replace-all', 'credential.https://github.com.helper', '']);
-    await git(repoPath, ['config', '--local', '--add', 'credential.https://github.com.helper', '!gh auth git-credential']);
+  // Older PM Hub versions pointed this clone at the GitHub CLI. GitHub sign-in now goes through
+  // Git Credential Manager (see GCM_HELPER_ARGS), so drop that clone-local setting.
+  const helpers = (await git(repoPath, ['config', '--local', '--get-all', 'credential.https://github.com.helper'])).stdout;
+  if (/gh auth git-credential/.test(helpers)) {
+    await git(repoPath, ['config', '--local', '--unset-all', 'credential.https://github.com.helper']);
   }
 }
 
@@ -349,6 +350,7 @@ export async function syncStatus(project: Project, opts: { fetch?: boolean; forc
     otherChanges,
     rebaseInProgress: rebaseInProgress(project.path),
     pullRequestUrl,
+    canOpenPullRequests: await ghInstalled(),
     remoteEmpty,
   };
 }
@@ -564,6 +566,7 @@ export async function pushToGitHub(project: Project, message: string, opts: { ke
           const pr = await createPullRequest(repo, {
             base: project.defaultBranch,
             head: target,
+            repoUrl: project.url,
             title: firstSubject || 'PM references from PM Hub',
             body: 'References added to `pm/` with PM Hub. Review and merge when ready.',
           });

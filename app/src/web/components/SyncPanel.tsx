@@ -153,6 +153,9 @@ export function SyncPanel({
   const empty = Boolean(status?.remoteEmpty);
   const branch = status?.defaultBranch ?? project.defaultBranch;
   const mode: PushMode = empty ? 'direct' : project.pushMode;
+  // Opening pull requests needs the GitHub CLI. A project already set to pull requests keeps working:
+  // PM Hub pushes the branch and links to GitHub's "open a pull request" page.
+  const noGh = status?.canOpenPullRequests === false && mode !== 'pull-request';
   const canPush = !busy && pending > 0 && (changes.length === 0 || message.trim().length > 0);
 
   const doPush = async (keepMine = false) => {
@@ -354,12 +357,26 @@ export function SyncPanel({
               <span>Your references appear on GitHub right away. Best for most projects.</span>
             </span>
           </label>
-          <label className={empty ? 'disabled' : undefined}>
-            <input type="radio" name="push-mode" checked={mode === 'pull-request'} onChange={() => setMode('pull-request')} disabled={empty || !!busy} />
+          <label className={empty || noGh ? 'disabled' : undefined}>
+            <input
+              type="radio"
+              name="push-mode"
+              checked={mode === 'pull-request'}
+              onChange={() => setMode('pull-request')}
+              disabled={empty || noGh || !!busy}
+            />
             <span>
               <b>Open a pull request</b>
               {empty ? (
                 <span>Not available yet: a pull request needs a {branch} branch on GitHub to merge into. Push once to create it, then you can switch.</span>
+              ) : noGh ? (
+                <span>
+                  Install{' '}
+                  <a href="https://cli.github.com" target="_blank" rel="noreferrer">
+                    GitHub CLI
+                  </a>{' '}
+                  to use this.
+                </span>
               ) : (
                 <span>Push to your own pm-hub branch and open a pull request for the team to review. Use this when {branch} is protected.</span>
               )}

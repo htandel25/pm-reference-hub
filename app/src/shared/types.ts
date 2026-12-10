@@ -118,6 +118,8 @@ export interface SyncStatus {
   pullRequestUrl?: string;
   /** The GitHub repo has no branches yet. The first push creates the default branch; pull requests need it to exist. */
   remoteEmpty?: boolean;
+  /** Opening pull requests needs the GitHub CLI; everything else works without it. */
+  canOpenPullRequests?: boolean;
 }
 
 export interface SyncResult {
@@ -139,8 +141,17 @@ export interface FilePreview {
   size?: number;
 }
 
+export interface ClaudeLogin {
+  state: 'idle' | 'waiting' | 'done' | 'error';
+  /** The sign-in page, in case the browser didn't open. */
+  url?: string;
+  message?: string;
+}
+
 export interface ClaudeAuthStatus {
   ok: boolean;
+  /** Nobody is signed in to Claude on this computer and there's no API key: show "Sign in to Claude". */
+  signedOut?: boolean;
   source?: 'api-key' | 'claude-login';
   detail: string;
   email?: string;
@@ -149,9 +160,15 @@ export interface ClaudeAuthStatus {
 
 export interface GitHubAuthStatus {
   ok: boolean;
+  /** The optional GitHub CLI, used only to open pull requests. */
   ghInstalled: boolean;
   user?: string;
-  via?: 'gh' | 'git-credential-manager' | 'none';
+  via?: 'git-credential-manager' | 'none';
+  /** GitHub no longer accepts the stored sign-in. */
+  expired?: boolean;
+  /** The Git Credential Manager account PM Hub uses, and all the accounts it holds. */
+  account?: string;
+  accounts?: string[];
   detail: string;
 }
 

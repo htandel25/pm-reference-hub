@@ -3,15 +3,16 @@
 # Paste this into PowerShell (no admin needed):
 #   irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
 #
-# It installs what's missing (Node.js, Git, GitHub CLI) with winget for your user only, or, if
-# that isn't possible, as private copies inside PM Hub's own folder. It then downloads PM Hub to
-# %LOCALAPPDATA%\PMHub, builds it, adds "PM Hub" to the Start menu and desktop, and opens it.
+# It installs what's missing (Node.js and Git, which includes Git Credential Manager for the
+# GitHub sign-in) with winget for your user only, or, if that isn't possible, as private copies
+# inside PM Hub's own folder. It then downloads PM Hub to %LOCALAPPDATA%\PMHub, builds it, checks
+# your Claude sign-in, adds "PM Hub" to the Start menu and desktop, and opens it.
 # Run it again any time to update. Your chats and settings (in %APPDATA%\pm-hub) are kept.
 #
 # Options (set before running, e.g.  $env:PMHUB_REF = 'main'):
 #   PMHUB_REF           branch to install (default: main once PM Hub is on main, else the preview branch)
 #   PMHUB_DIR           install folder (default: %LOCALAPPDATA%\PMHub)
-#   PMHUB_PORTABLE      1 = always use private copies of Node/Git/GitHub CLI (never winget or system ones)
+#   PMHUB_PORTABLE      1 = always use private copies of Node.js and Git (never winget or system ones)
 #   PMHUB_NO_START      1 = don't open PM Hub at the end
 #   PMHUB_NO_SHORTCUTS  1 = don't create Start menu / desktop shortcuts
 
@@ -156,23 +157,23 @@
     Add-ToolPath (Split-Path $git)
     Ok ((& $git --version) -join '')
 
-    # --- GitHub CLI (used for "Sign in to GitHub" inside PM Hub) ------
-    Step 'Checking GitHub CLI'
-    $privateGh = Join-Path $Tools 'gh\bin\gh.exe'
-    $gh = $null
-    if (Test-Path $privateGh) { $gh = $privateGh }
-    elseif (-not $Portable -and (Find-Exe 'gh')) { $gh = Find-Exe 'gh' }
-    elseif ((Winget-Install 'GitHub.cli' 'GitHub CLI') -and (Find-Exe 'gh')) { $gh = Find-Exe 'gh' }
-    if (-not $gh) {
-      Say 'Getting a private copy of the GitHub CLI for PM Hub (no admin needed)...'
-      $pattern = if ($Arch -eq 'arm64') { '^gh_.*_windows_arm64\.zip$' } else { '^gh_.*_windows_amd64\.zip$' }
-      $zip = Join-Path $tmpDir 'gh.zip'
-      Download (Latest-Asset 'cli/cli' $pattern) $zip
-      Expand-Single $zip (Join-Path $Tools 'gh')
-      $gh = $privateGh
+    # --- Git Credential Manager (signs PM Hub in to GitHub; it comes with Git for Windows) ---
+    Step 'Checking GitHub sign-in (Git Credential Manager)'
+    $privateGcm = Join-Path $Tools 'gcm\git-credential-manager.exe'
+    if (Test-Path $privateGcm) { Add-ToolPath (Split-Path $privateGcm) }
+    $gcm = ''
+    try { $gcm = ((& $git credential-manager --version) -join '').Trim() } catch { $gcm = '' }
+    if (-not $gcm) {
+      Say 'Getting a private copy of Git Credential Manager for PM Hub (no admin needed)...'
+      $pattern = if ($Arch -eq 'arm64') { '^gcm-win-arm64-[\d.]+\.zip$' } else { '^gcm-win-x64-[\d.]+\.zip$' }
+      $zip = Join-Path $tmpDir 'gcm.zip'
+      Download (Latest-Asset 'git-ecosystem/git-credential-manager' $pattern) $zip
+      Expand-Single $zip (Join-Path $Tools 'gcm')
+      Add-ToolPath (Split-Path $privateGcm)
+      try { $gcm = ((& $git credential-manager --version) -join '').Trim() } catch { $gcm = '' }
     }
-    if ($gh -and (Test-Path $gh)) { Add-ToolPath (Split-Path $gh); Ok ((& $gh --version | Select-Object -First 1) -join '') }
-    else { Say 'GitHub CLI not available: PM Hub will use your Git sign-in instead.' }
+    if (-not $gcm) { Fail "Git Credential Manager couldn't be set up, so PM Hub couldn't sign you in to GitHub. Install Git from https://git-scm.com (it includes it), then run this again." }
+    Ok "Git Credential Manager $($gcm -replace '\+.*$', '')"
 
     # --- PM Hub -------------------------------------------------------
     Step 'Downloading PM Hub'
@@ -212,6 +213,15 @@
     Move-Item $stage $appDir
     Copy-Item (Join-Path $appDir 'assets\icon.ico') (Join-Path $Root 'PM Hub.ico') -Force
     Remove-Tree $tmpDir
+
+    # --- Claude (PM Hub uses your Claude subscription through the Claude Code sign-in) ---
+    Step 'Checking your Claude sign-in'
+    # Only a check: if you're not signed in, PM Hub shows a "Sign in to Claude" button when it opens.
+    $claudeExe = Get-ChildItem (Join-Path $appDir 'node_modules\@anthropic-ai') -Recurse -Filter 'claude.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $st = $null
+    if ($claudeExe) { try { $st = (& $claudeExe.FullName auth status) -join "`n" | ConvertFrom-Json } catch { $st = $null } }
+    if ($st -and $st.loggedIn) { Ok 'Signed in to Claude' }
+    else { Write-Host '  !   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.' -ForegroundColor Yellow }
 
     # Launcher: starts PM Hub without a console window and opens it in the browser
     # (or just opens it if it's already running).

@@ -3,6 +3,7 @@ import { query, type Options, type Query, type SDKMessage, type SDKUserMessage, 
 import { createPmServer, PM_SERVER } from './pmTools.js';
 import { BLOCKED_TOOLS, BUILTIN_TOOLS, decideToolUse } from './policy.js';
 import { isoDate } from './pmPaths.js';
+import { claudeCliStatus } from './claudeLogin.js';
 import type { Attachment, ClaudeAuthStatus, Effort, Project, StreamEvent } from '../shared/types.js';
 
 export const CLIENT_APP = 'pm-hub/0.1.0';
@@ -357,6 +358,11 @@ export async function oneShot(prompt: string, opts: { system: string; model?: st
 
 /** Check Claude credentials without spending tokens (reads the account the bundled Claude Code would use). */
 export async function claudeAuthStatus(apiKey?: string, deep = false): Promise<ClaudeAuthStatus> {
+  // Quick check first: no API key anywhere and Claude Code says nobody is signed in.
+  if (!apiKey && !process.env.ANTHROPIC_API_KEY) {
+    const cli = await claudeCliStatus();
+    if (cli && !cli.loggedIn) return { ok: false, signedOut: true, detail: 'Sign in to Claude to start. PM Hub uses your Claude subscription.' };
+  }
   if (deep) {
     try {
       await oneShot('Reply with the single word: ok', { system: 'You are a connectivity check.', apiKey, timeoutMs: 60_000 });

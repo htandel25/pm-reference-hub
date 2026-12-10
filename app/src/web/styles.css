@@ -226,6 +226,10 @@ a { color: var(--link); }
 .composer-wrap { flex: none; padding: 0 24px 24px; }
 .composer { max-width: 784px; margin: 0 auto; border: 1px solid var(--hztl-400); background: var(--field); box-shadow: var(--shadow); }
 .composer:focus-within { border-color: var(--text); }
+.composer-signin { flex: none; max-width: 784px; width: calc(100% - 48px); margin: 0 auto 24px; border: 1px solid var(--hztl-400); border-left: 4px solid var(--cobalt); background: var(--field); padding: 16px; }
+.composer-signin p { margin: 0 0 8px; }
+.claude-signin .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.claude-signin input[type='text'] { flex: 1; min-width: 160px; }
 .composer textarea { display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 16px 16px 8px; min-height: 56px; max-height: 320px; line-height: 24px; }
 .composer textarea::placeholder { color: var(--faint); }
 .composer .att-strip { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 12px 0; }

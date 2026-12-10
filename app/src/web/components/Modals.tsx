@@ -3,6 +3,7 @@ import {
   EFFORTS,
   MODELS,
   type ClaudeAuthStatus,
+  type ClaudeLogin,
   type DeviceLogin,
   type FilePreview,
   type GitHubAuthStatus,
@@ -45,7 +46,100 @@ export function StatusLine({ ok, children }: { ok: boolean | null; children: Rea
   );
 }
 
-/** "Sign in to GitHub" with gh's device flow: the code is shown here, the PM approves it on github.com. */
+/**
+ * "Sign in to Claude": runs `claude auth login` with the Claude Code that ships inside PM Hub.
+ * The browser opens claude.ai, the PM approves, and PM Hub unlocks itself.
+ */
+export function ClaudeSignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [login, setLogin] = useState<ClaudeLogin>({ state: 'idle' });
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearInterval(timer.current), []);
+
+  const poll = () => {
+    window.clearInterval(timer.current);
+    timer.current = window.setInterval(async () => {
+      const s = await api.claudeLoginState();
+      setLogin(s);
+      if (s.state === 'done') {
+        window.clearInterval(timer.current);
+        onSignedIn();
+      }
+      if (s.state === 'error' || s.state === 'idle') window.clearInterval(timer.current);
+    }, 1500);
+  };
+
+  const start = async () => {
+    setLogin(await api.claudeLoginStart());
+    poll();
+  };
+
+  const sendCode = async () => {
+    setCodeError('');
+    try {
+      setLogin(await api.claudeLoginCode(code));
+      setCode('');
+    } catch (e) {
+      setCodeError((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="claude-signin">
+      {login.state === 'waiting' ? (
+        <>
+          <p className="field-hint">{login.message}</p>
+          <div className="row">
+            {login.url && (
+              <a className="btn ghost small" href={login.url} target="_blank" rel="noreferrer">
+                Open the sign-in page <IconExternal size={14} />
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={async () => {
+                await api.claudeLoginCancel();
+                setLogin({ state: 'idle' });
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+          <p className="field-hint">If claude.ai shows you a code instead, paste it here:</p>
+          <div className="row">
+            <input
+              type="text"
+              aria-label="Code from claude.ai"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && code.trim() && sendCode()}
+              placeholder="Paste the code"
+            />
+            <button type="button" className="btn small" onClick={sendCode} disabled={!code.trim()}>
+              Continue
+            </button>
+          </div>
+          {codeError && <p className="field-hint">{codeError}</p>}
+        </>
+      ) : (
+        <div className="row">
+          <button type="button" className="btn" onClick={start}>
+            Sign in to Claude
+          </button>
+          {login.state === 'error' && <span className="field-hint">{login.message}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Sign in to GitHub" through Git Credential Manager: GitHub opens in the browser, the PM clicks Authorize,
+ * and the sign-in is kept in Windows Credential Manager or the macOS keychain.
+ */
 export function GitHubSignIn({ status, onSignedIn }: { status: GitHubAuthStatus | null; onSignedIn: (s: GitHubAuthStatus) => void }) {
   const [login, setLogin] = useState<DeviceLogin>({ state: 'idle' });
   const [copied, setCopied] = useState(false);
@@ -68,29 +162,52 @@ export function GitHubSignIn({ status, onSignedIn }: { status: GitHubAuthStatus 
     }, 2000);
   };
 
+  const accounts = status?.accounts ?? [];
+  const accountPicker =
+    accounts.length > 1 ? (
+      <label className="field-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        GitHub account
+        <select value={status?.account ?? ''} onChange={async (e) => onSignedIn(await api.githubSetAccount(e.target.value))}>
+          {accounts.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
+
   if (status?.ok && login.state !== 'waiting') {
-    return <StatusLine ok>{status.detail}</StatusLine>;
+    return (
+      <div>
+        <StatusLine ok>{status.detail}</StatusLine>
+        {accountPicker}
+      </div>
+    );
   }
   return (
     <div>
       {status && <StatusLine ok={false}>{status.detail}</StatusLine>}
-      {login.state === 'waiting' && login.code ? (
+      {login.state === 'waiting' ? (
         <div>
-          <p className="field-hint">1. Copy this one-time code. 2. Open GitHub and paste it. 3. Approve “GitHub CLI”. PM Hub notices automatically.</p>
-          <div className="device-code" aria-label="One-time code">
-            {login.code}
-          </div>
+          <p className="field-hint">
+            {login.message ?? 'GitHub is opening in your browser. Click Authorize there, then come back: PM Hub notices automatically.'}
+          </p>
+          {login.code && (
+            <>
+              <div className="device-code" aria-label="One-time code">
+                {login.code}
+              </div>
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={() => navigator.clipboard.writeText(login.code!).then(() => setCopied(true))}
+              >
+                <IconCopy size={14} /> {copied ? 'Copied' : 'Copy code'}
+              </button>
+            </>
+          )}
           <div className="row">
-            <button
-              type="button"
-              className="btn ghost small"
-              onClick={() => navigator.clipboard.writeText(login.code!).then(() => setCopied(true))}
-            >
-              <IconCopy size={14} /> {copied ? 'Copied' : 'Copy code'}
-            </button>
-            <a className="btn small" href={login.url} target="_blank" rel="noreferrer">
-              Open GitHub <IconExternal size={14} />
-            </a>
             <button
               type="button"
               className="btn ghost small"
@@ -106,20 +223,11 @@ export function GitHubSignIn({ status, onSignedIn }: { status: GitHubAuthStatus 
         </div>
       ) : (
         <div className="row" style={{ marginTop: 8 }}>
-          <button type="button" className="btn" onClick={start} disabled={login.state === 'waiting'}>
-            {login.state === 'waiting' ? 'Starting…' : 'Sign in to GitHub'}
+          <button type="button" className="btn" onClick={start}>
+            Sign in to GitHub
           </button>
           {login.state === 'error' && <span className="field-hint">{login.message}</span>}
         </div>
-      )}
-      {!status?.ghInstalled && status && (
-        <p className="field-hint">
-          The GitHub CLI isn't installed. Install it from{' '}
-          <a href="https://cli.github.com" target="_blank" rel="noreferrer">
-            cli.github.com
-          </a>
-          , or install Git for Windows, which signs you in with Git Credential Manager the first time you add a project.
-        </p>
       )}
     </div>
   );

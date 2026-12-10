@@ -24,7 +24,8 @@ import {
   syncStatus,
   fetchRemote,
 } from './git.js';
-import { branchProtected, cancelDeviceLogin, deviceLoginState, githubAuthStatus, startDeviceLogin } from './github.js';
+import { cancelClaudeLogin, claudeLoginState, onClaudeSignedIn, sendClaudeLoginCode, startClaudeLogin } from './claudeLogin.js';
+import { branchProtected, cancelDeviceLogin, configureGitHub, deviceLoginState, ghInstalled, githubAuthStatus, startDeviceLogin } from './github.js';
 import { claudeAuthStatus, COMMIT_SYSTEM, fallbackCommitMessage, oneShot, runAgent, stopRun, withSignature, type RunHandle } from './agent.js';
 import { parseGitHubRepo } from './pmPaths.js';
 import {
@@ -78,6 +79,7 @@ function safeFileName(name: string): string {
 export function createServer({ store, webDir, port }: ServerOptions) {
   const app = express();
   app.disable('x-powered-by');
+  configureGitHub({ preferredAccount: () => store.readSettings().githubAccount });
 
   // Only this computer may talk to the server, and only from PM Hub's own page (blocks DNS rebinding / CSRF).
   const allowedHosts = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
@@ -114,6 +116,11 @@ export function createServer({ store, webDir, port }: ServerOptions) {
   const runs = new Map<string, RunHandle>();
   const sse = new Set<Response>();
   let claudeCache: { at: number; status: ClaudeAuthStatus } | undefined;
+  // Check the Claude sign-in once at startup, so the chat knows straight away whether to show "Sign in to Claude".
+  void claudeAuthStatus(store.readSettings().anthropicApiKey)
+    .then((status) => (claudeCache ??= { at: Date.now(), status }))
+    .catch(() => undefined);
+  onClaudeSignedIn(() => (claudeCache = undefined));
 
   const broadcast = (event: object) => {
     const line = `data: ${JSON.stringify(event)}\n\n`;
@@ -215,6 +222,18 @@ export function createServer({ store, webDir, port }: ServerOptions) {
       res.json(status);
     }),
   );
+  // "Sign in to Claude" inside PM Hub (runs `claude auth login` with the SDK's bundled Claude Code).
+  app.post('/api/claude/login', (_req, res) => res.json(startClaudeLogin()));
+  app.get('/api/claude/login', (_req, res) => res.json(claudeLoginState()));
+  app.post('/api/claude/login/code', (req, res) => {
+    const ok = sendClaudeLoginCode(String(req.body?.code ?? ''));
+    if (!ok) res.status(400).json({ error: "That doesn't look like the code from claude.ai. Copy it again and paste it here." });
+    else res.json(claudeLoginState());
+  });
+  app.delete('/api/claude/login', (_req, res) => {
+    cancelClaudeLogin();
+    res.json({ ok: true });
+  });
 
   app.get('/api/github/status', wrap(async (req, res) => res.json(await githubAuthStatus(req.query.refresh === '1'))));
   app.post('/api/github/login', wrap(async (_req, res) => res.json(await startDeviceLogin())));
@@ -223,6 +242,20 @@ export function createServer({ store, webDir, port }: ServerOptions) {
     cancelDeviceLogin();
     res.json({ ok: true });
   });
+  // Pick which GitHub account to use when Git Credential Manager holds several.
+  app.put(
+    '/api/github/account',
+    wrap(async (req, res) => {
+      const account = typeof req.body?.account === 'string' ? req.body.account.trim() : '';
+      const known = (await githubAuthStatus(true)).accounts ?? [];
+      if (!known.includes(account)) {
+        res.status(400).json({ error: 'That GitHub account is not signed in on this computer.' });
+        return;
+      }
+      await store.updateSettings({ githubAccount: account });
+      res.json(await githubAuthStatus(true));
+    }),
+  );
 
   // ---------- projects ----------
   app.post(
@@ -291,6 +324,10 @@ export function createServer({ store, webDir, port }: ServerOptions) {
         res.status(400).json({
           error: `A pull request needs a ${p.defaultBranch} branch on GitHub to merge into, and this repo is still empty. Push once to create it, then switch to pull requests.`,
         });
+        return;
+      }
+      if (req.body?.pushMode === 'pull-request' && p.pushMode !== 'pull-request' && !(await ghInstalled())) {
+        res.status(400).json({ error: 'Opening pull requests needs the GitHub CLI. Install it from https://cli.github.com, then try again.' });
         return;
       }
       if (req.body?.pushMode === 'direct' || req.body?.pushMode === 'pull-request') p.pushMode = req.body.pushMode;

@@ -17,7 +17,7 @@ import type {
 import { api } from './api';
 import { Composer, type ComposerHandle } from './components/Composer';
 import { MessageView } from './components/Message';
-import { AddProjectModal, FileViewer, GitHubSignIn, SettingsModal, StatusLine } from './components/Modals';
+import { AddProjectModal, ClaudeSignIn, FileViewer, GitHubSignIn, SettingsModal, StatusLine } from './components/Modals';
 import { Sidebar } from './components/Sidebar';
 import { SyncPanel } from './components/SyncPanel';
 import { IconExternal, IconMenu } from './components/icons';
@@ -257,6 +257,9 @@ export function App() {
 
   const pending = sync ? sync.changes.length + sync.unpushed.length : 0;
   const needsSetup = projects.length === 0;
+  const recheckClaude = () => {
+    api.claudeStatus().then(setClaude, () => setClaude({ ok: false, detail: 'Could not check Claude.' }));
+  };
 
   return (
     <div className={`app ${sideOpen ? 'side-open' : ''}`}>
@@ -359,10 +362,15 @@ export function App() {
                     <b>Connect Claude</b>
                     <p>PM Hub uses your Claude Code sign-in on this computer, or an Anthropic API key from Settings.</p>
                     {claude ? <StatusLine ok={claude.ok}>{claude.detail}</StatusLine> : <StatusLine ok={null}>Checking…</StatusLine>}
-                    {claude && !claude.ok && (
-                      <button type="button" className="btn ghost small" onClick={() => setModal('settings')}>
-                        Open Settings
-                      </button>
+                    {claude?.signedOut ? (
+                      <ClaudeSignIn onSignedIn={recheckClaude} />
+                    ) : (
+                      claude &&
+                      !claude.ok && (
+                        <button type="button" className="btn ghost small" onClick={() => setModal('settings')}>
+                          Open Settings
+                        </button>
+                      )
                     )}
                   </div>
                 </li>
@@ -379,7 +387,7 @@ export function App() {
             </div>
           ) : !conv || conv.messages.length === 0 ? (
             <div className="welcome">
-              {claude && !claude.ok && (
+              {claude && !claude.ok && !claude.signedOut && (
                 <div className="notice bad" role="alert" style={{ marginBottom: 24 }}>
                   <b>Claude isn't connected.</b> {claude.detail}{' '}
                   <button type="button" className="btn ghost small" onClick={() => setModal('settings')}>
@@ -418,7 +426,14 @@ export function App() {
           )}
         </div>
 
-        {project && (
+        {project && claude?.signedOut ? (
+          <div className="composer-signin" role="region" aria-label="Sign in to Claude">
+            <p>
+              <b>Sign in to Claude to start chatting.</b> PM Hub uses your Claude subscription. Your browser opens so you can approve it.
+            </p>
+            <ClaudeSignIn onSignedIn={recheckClaude} />
+          </div>
+        ) : project && (
           <Composer
             ref={composer}
             projectId={project.id}

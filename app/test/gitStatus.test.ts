@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { changesUnder, parsePorcelainV2, summariseSync } from '../src/server/gitStatus';
 import { explainGitError } from '../src/server/git';
-import { parseGhAuthStatus } from '../src/server/github';
+import { chooseAccount, parseCredential, GCM_HELPER_ARGS } from '../src/server/github';
 
 const sample = [
   '# branch.oid 1234567890abcdef',
@@ -77,10 +77,23 @@ describe('plain-language git errors', () => {
   });
 });
 
-describe('gh auth status', () => {
-  it('finds the active account', () => {
-    const text = `github.com\n  ✓ Logged in to github.com account first (keyring)\n  - Active account: false\n\n  ✓ Logged in to github.com account second (keyring)\n  - Active account: true\n`;
-    expect(parseGhAuthStatus(text)).toBe('second');
-    expect(parseGhAuthStatus('You are not logged into any GitHub hosts.')).toBeUndefined();
+describe('GitHub sign-in through Git Credential Manager', () => {
+  it('reads the credential git prints', () => {
+    expect(parseCredential('protocol=https\nhost=github.com\nusername=pm-person\npassword=gho_abc=def\n')).toEqual({
+      username: 'pm-person',
+      password: 'gho_abc=def',
+    });
+    expect(parseCredential('')).toEqual({ username: undefined, password: undefined });
+  });
+  it('picks the PM’s chosen account, else git’s configured one, else the first', () => {
+    const accounts = ['Work-Account', 'personal'];
+    expect(chooseAccount(accounts, 'PERSONAL', 'work-account')).toBe('personal');
+    expect(chooseAccount(accounts, 'gone', 'work-account')).toBe('Work-Account');
+    expect(chooseAccount(accounts, undefined, 'personal')).toBe('personal');
+    expect(chooseAccount(accounts)).toBe('Work-Account');
+    expect(chooseAccount([])).toBeUndefined();
+  });
+  it('resets any other github.com helper before adding GCM', () => {
+    expect(GCM_HELPER_ARGS).toEqual(['-c', 'credential.https://github.com.helper=', '-c', 'credential.https://github.com.helper=manager']);
   });
 });

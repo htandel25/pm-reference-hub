@@ -13,16 +13,53 @@ PM Hub runs on your own computer. It is a small local server on `127.0.0.1` plus
 
 ![Chat](docs/screenshots/06-chat.png)
 
-## What you need
+## Install (for PMs)
+
+You don't need to know Git or Node.js. Paste one line and PM Hub installs itself, adds a **PM Hub** shortcut and opens it. Paste the same line again later to update it.
+
+**Windows:** open **PowerShell** (Start, type PowerShell, press Enter), paste this line and press Enter. You don't need admin rights.
+
+```powershell
+irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
+```
+
+**Mac:** open **Terminal** (⌘ Space, type Terminal), paste this line and press Return.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
+```
+
+Until PM Hub is merged into `main`, replace `main` in these lines with `refs/heads/htandel25/pm-chat-app`.
+
+The installer:
+
+- installs whatever is missing: Node.js, and Git with Git Credential Manager (for the GitHub sign-in)
+  - Windows: with winget for your user only, or as private copies in the PM Hub folder (no admin needed)
+  - Mac: Node.js with Homebrew if you have it, or a private copy; Git from Apple's Command Line Tools; a private copy of Git Credential Manager
+- checks your Claude sign-in (only a warning if you're not signed in: PM Hub has a **Sign in to Claude** button)
+- downloads PM Hub to `%LOCALAPPDATA%\PMHub` (Windows) or `~/Library/Application Support/PMHub` (Mac)
+- builds it
+- adds a **PM Hub** shortcut: Start menu and desktop on Windows, Applications on Mac
+- opens PM Hub in your browser
+
+If something fails, it says what went wrong in plain English. PM Hub runs in the background with no console window. The shortcut opens it, or brings it back if it's already running.
+
+**Already use Claude Code?** Paste the prompt from [docs/install-prompt.md](../docs/install-prompt.md) into it. Claude Code runs the right line for your computer, fixes anything that goes wrong, checks your Claude sign-in, and opens PM Hub.
+
+**Uninstall:** run `powershell -File "$env:LOCALAPPDATA\PMHub\uninstall.ps1"` (Windows) or `bash ~/Library/Application\ Support/PMHub/uninstall.sh` (Mac). Your chats and settings are kept.
+
+## Install from source (developers)
+
+### What you need
 
 | | |
 |---|---|
 | **Node.js 20.11 or newer** | [nodejs.org](https://nodejs.org) (the LTS installer is fine) |
-| **Git** | [git-scm.com](https://git-scm.com). On Windows this also installs Git Credential Manager. |
-| **GitHub CLI (`gh`)**, recommended | [cli.github.com](https://cli.github.com). Needed for "Sign in to GitHub" inside the app and for pull-request mode. |
-| **A Claude sign-in** | Either Claude Code signed in on this computer, or an Anthropic API key (see below). |
+| **Git with Git Credential Manager** | [git-scm.com](https://git-scm.com). Git for Windows includes Git Credential Manager. On a Mac, install it from [git-credential-manager](https://github.com/git-ecosystem/git-credential-manager/releases) (or run install.sh, which adds a private copy). |
+| **GitHub CLI (`gh`)**, optional | [cli.github.com](https://cli.github.com). Only used to open pull requests. Without it, the pull-request option says "Install GitHub CLI to use this". |
+| **A Claude sign-in** | Sign in from inside PM Hub (it ships with Claude Code), or use an Anthropic API key (see below). |
 
-## Install and run
+### Install and run
 
 ```sh
 git clone https://github.com/htandel25/pm-reference-hub.git
@@ -45,19 +82,18 @@ The first screen walks you through three steps.
 
 PM Hub uses whichever of these works:
 
-- **Claude Code login (easiest).** If you already use Claude Code on this computer, there's nothing to do. Otherwise run `claude` once in a terminal and log in.
+- **Claude sign-in (easiest).** If you already use Claude Code on this computer, there's nothing to do. Otherwise PM Hub shows a **Sign in to Claude** button in place of the chat box. It runs `claude auth login` with the Claude Code that ships inside PM Hub: your browser opens claude.ai, you approve, and PM Hub unlocks itself. If claude.ai shows a code instead, paste it into PM Hub.
 - **Anthropic API key.** Open **Settings → Claude**, paste a key that starts with `sk-ant-`, and press **Test**. The key is saved only in PM Hub's app-data folder on your computer (see [Where things are stored](#where-things-are-stored)), never in a repo.
 
-If neither works, the app says so and the chat stays disabled until one does.
+Until one of these works, the chat shows the sign-in button instead of the chat box.
 
 ### 2. Sign in to GitHub
 
-PM Hub uses the GitHub sign-in you already have:
+PM Hub signs in to GitHub with Git Credential Manager (GCM), the same helper Git for Windows uses. If GCM already has your GitHub account, there's nothing to do.
 
-- `gh auth login`, or
-- Git Credential Manager, which Git for Windows sets up the first time you push anything.
+Otherwise press **Sign in to GitHub**. GitHub opens in your browser: click **Authorize**, and PM Hub notices by itself. GCM keeps the sign-in in Windows Credential Manager or the macOS keychain. You never paste a token into PM Hub, and you don't need the GitHub CLI.
 
-If you have neither, press **Sign in to GitHub** in the app. It shows a one-time code and opens github.com/login/device. Enter the code there and approve. You never paste a token into PM Hub.
+If GCM holds more than one GitHub account, pick the one to use under the sign-in status.
 
 ### 3. Add a project
 
@@ -144,7 +180,7 @@ The panel shows:
 
 - **Where to push**, set per project:
   - **Straight to main** (the default branch). Your references appear on GitHub right away. New projects start here, unless GitHub reports that the branch is protected.
-  - **Open a pull request.** PM Hub pushes to your own `pm-hub/<your-github-login>` branch and opens a pull request with `gh`. Use this when the default branch is protected.
+  - **Open a pull request.** PM Hub pushes to your own `pm-hub/<your-github-login>` branch and opens a pull request with `gh`. Use this when the default branch is protected. This option needs the GitHub CLI: without it, it reads "Install GitHub CLI to use this". A project already set to pull requests still pushes its branch and links to GitHub's "open a pull request" page.
 
 **Empty repos.** A brand-new GitHub repo with no commits has no branch yet. PM Hub works on `main` and the Sync panel says: *"This repo is empty. Your first push will create the main branch with your pm folder."* Until that first push:
 
@@ -227,7 +263,8 @@ src/server/   Node + TypeScript server (Express)
   pmTools.ts    in-process MCP tools: save_reference, write_note, update_index, search_pm, …
   policy.ts     which tools are allowed, and the pm/-only write rule
   git.ts        clone, status, diff, commit, pull --rebase, push, pull requests
-  github.ts     gh / Git Credential Manager detection and device-code sign-in
+  github.ts     GitHub sign-in through Git Credential Manager, REST calls, optional gh for pull requests
+  claudeLogin.ts  "Sign in to Claude" with the Agent SDK's bundled Claude Code
 src/web/      React UI (Vite)
 src/shared/   types shared by both
 test/         unit tests (Vitest)

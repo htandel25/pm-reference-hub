@@ -4,8 +4,8 @@
 # Paste this into Terminal (no admin needed):
 #   curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
 #
-# It installs what's missing (Node.js, Git, GitHub CLI) with Homebrew if you have it, or as private
-# copies inside PM Hub's own folder. It then downloads PM Hub to
+# It installs what's missing (Node.js, Git, and Git Credential Manager for the GitHub sign-in) with
+# Homebrew or Apple's Command Line Tools, or as private copies inside PM Hub's own folder. It then downloads PM Hub to
 # ~/Library/Application Support/PMHub, builds it, adds "PM Hub" to ~/Applications, and opens it.
 # Run it again any time to update. Your chats and settings (in ~/Library/Application Support/pm-hub)
 # are kept.
@@ -13,7 +13,7 @@
 # Options (environment variables):
 #   PMHUB_REF           branch to install (default: main once PM Hub is on main, else the preview branch)
 #   PMHUB_DIR           install folder (default: ~/Library/Application Support/PMHub)
-#   PMHUB_PORTABLE=1    always use private copies of Node/GitHub CLI (never Homebrew or system ones)
+#   PMHUB_PORTABLE=1    always use private copies of Node.js and Git Credential Manager (never Homebrew or system ones)
 #   PMHUB_NO_START=1    don't open PM Hub at the end
 #   PMHUB_NO_SHORTCUTS=1  don't create ~/Applications/PM Hub.app
 
@@ -25,7 +25,7 @@ ROOT="${PMHUB_DIR:-$HOME/Library/Application Support/PMHub}"
 TOOLS="$ROOT/tools"
 TMP="$ROOT/download"
 PORTABLE="${PMHUB_PORTABLE:-0}"
-case "$(uname -m)" in arm64|aarch64) ARCH=arm64; GH_ARCH=arm64 ;; *) ARCH=x64; GH_ARCH=amd64 ;; esac
+case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; *) ARCH=x64 ;; esac
 EXTRA_PATH=""
 
 say() { printf '  %s\n' "$*"; }
@@ -89,23 +89,21 @@ fi
 git --version >/dev/null 2>&1 || fail "Git isn't available. Finish installing the Command Line Tools (or run: xcode-select --install), then run this again."
 ok "$(git --version)"
 
-# --- GitHub CLI (used for "Sign in to GitHub" inside PM Hub) ------
-step "Checking GitHub CLI"
-GH=""
-if [ -x "$TOOLS/gh/bin/gh" ]; then GH="$TOOLS/gh/bin/gh"
-elif [ "$PORTABLE" != "1" ] && have gh; then GH="$(command -v gh)"
-elif brew_ok; then say "Installing GitHub CLI with Homebrew..."; brew install gh >/dev/null && GH="$(command -v gh || true)"
+# --- Git Credential Manager (signs PM Hub in to GitHub in your browser) ---
+step "Checking GitHub sign-in (Git Credential Manager)"
+GCM_BIN="$(find "$TOOLS/gcm" -name git-credential-manager -type f 2>/dev/null | head -n 1)"
+[ -n "$GCM_BIN" ] && add_path "$(dirname "$GCM_BIN")"
+if ! git credential-manager --version >/dev/null 2>&1; then
+  say "Getting a private copy of Git Credential Manager for PM Hub (no admin needed)..."
+  URL="$(latest_asset git-ecosystem/git-credential-manager "gcm-osx-${ARCH}-[0-9.]+\.tar\.gz$")"
+  [ -n "$URL" ] || fail "Couldn't find the Git Credential Manager download."
+  download "$URL" "$TMP/gcm.tar.gz"
+  rm -rf "$TOOLS/gcm" && mkdir -p "$TOOLS/gcm" && tar -xzf "$TMP/gcm.tar.gz" -C "$TOOLS/gcm" || fail "Couldn't unpack Git Credential Manager."
+  GCM_BIN="$(find "$TOOLS/gcm" -name git-credential-manager -type f | head -n 1)"
+  [ -n "$GCM_BIN" ] && chmod +x "$GCM_BIN" && add_path "$(dirname "$GCM_BIN")"
 fi
-if [ -z "$GH" ]; then
-  say "Getting a private copy of the GitHub CLI for PM Hub (no admin needed)..."
-  URL="$(latest_asset cli/cli "_macOS_${GH_ARCH}\.zip$")"
-  [ -n "$URL" ] || fail "Couldn't find the GitHub CLI download."
-  download "$URL" "$TMP/gh.zip"
-  rm -rf "$TOOLS/gh" "$TMP/gh" && unzip -q "$TMP/gh.zip" -d "$TMP/gh" && mv "$TMP/gh"/*/ "$TOOLS/gh" || fail "Couldn't unpack the GitHub CLI."
-  GH="$TOOLS/gh/bin/gh"
-fi
-add_path "$(dirname "$GH")"
-ok "$("$GH" --version | head -n 1)"
+GCM_VERSION="$(git credential-manager --version 2>/dev/null)" || fail "Git Credential Manager couldn't be set up, so PM Hub couldn't sign you in to GitHub."
+ok "Git Credential Manager ${GCM_VERSION%%+*}"
 
 # --- PM Hub -------------------------------------------------------
 step "Downloading PM Hub"
@@ -128,6 +126,11 @@ step "Installing"
 pkill -f "$ROOT/app/dist/server/main.js" 2>/dev/null && say "Stopped the running PM Hub." && sleep 1
 rm -rf "$ROOT/app" && mv "$ROOT/app.new" "$ROOT/app" || fail "Couldn't replace the old PM Hub in $ROOT/app."
 rm -rf "$TMP"
+
+# --- Claude: only a check. If you're not signed in, PM Hub shows a "Sign in to Claude" button. ---
+CLAUDE_BIN="$(find "$ROOT/app/node_modules/@anthropic-ai" -path '*claude-agent-sdk-darwin-*/claude' -type f 2>/dev/null | head -n 1)"
+if [ -n "$CLAUDE_BIN" ] && "$CLAUDE_BIN" auth status 2>/dev/null | grep -q '"loggedIn": *true'; then ok "Signed in to Claude"
+else printf '  \033[33m!   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.\033[0m\n'; fi
 
 # Launcher script: starts PM Hub in the background and opens it (or just opens it if it's already running).
 LAUNCH="$ROOT/pm-hub.sh"

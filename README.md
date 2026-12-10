@@ -2,9 +2,11 @@
 
 A single web page that lets a project manager add reference material to a project's GitHub repo without using Git. Files, text notes and links are committed straight into the repo's `pm/` folder (or a subfolder you choose), so the delivery team and any AI agents working in the repo can find them.
 
-Live page: https://htandel25.github.io/pm-reference-hub/
+**PM Hub**, the chat app for PMs, lives in [`app/`](app). The site's home page (`index.html`) is the PM Hub download page, with one-line installers ([`install.ps1`](install.ps1), [`install.sh`](install.sh)) and a [Claude Code install prompt](docs/install-prompt.md).
 
-It is one static `index.html`: no build step, no server, no backend. The optional **Sign in with GitHub** button uses a small Cloudflare Worker in [`worker/`](worker) for the OAuth handshake only.
+Upload page: https://htandel25.github.io/pm-reference-hub/upload.html
+
+The upload page is one static `upload.html`: no build step, no server, no backend. The optional **Sign in with GitHub** button uses a small Cloudflare Worker in [`worker/`](worker) for the OAuth handshake only.
 
 ## What it does
 
@@ -57,10 +59,10 @@ The button stays disabled until the page owner sets it up:
 1. `cd worker`, then `npx wrangler login` and `npx wrangler deploy` (free Cloudflare account). Note the Worker URL.
 2. Create a GitHub OAuth App at https://github.com/settings/developers with homepage `https://htandel25.github.io/pm-reference-hub/` and callback URL `<Worker URL>/callback`.
 3. `npx wrangler secret put CLIENT_ID` and `npx wrangler secret put CLIENT_SECRET` with the app's values.
-4. Set `const SIGNIN_URL = '<Worker URL>';` at the top of the script in `index.html`, then commit and push.
+4. Set `const SIGNIN_URL = '<Worker URL>';` at the top of the script in `upload.html`, then commit and push.
 
 Full steps, troubleshooting, and the narrower GitHub App alternative: [docs/SIGN-IN-SETUP.md](docs/SIGN-IN-SETUP.md).
 
 ## Hosting
 
-The page is served by GitHub Pages from the `main` branch root of this repo. To run it anywhere else, open `index.html` in a browser or host the file on any static host.
+The page is served by GitHub Pages from the `main` branch root of this repo. To run it anywhere else, open `upload.html` in a browser or host the file on any static host.

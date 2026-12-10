@@ -1,6 +1,7 @@
 import type {
   Attachment,
   ClaudeAuthStatus,
+  ClaudeLogin,
   Conversation,
   ConversationSummary,
   DeviceLogin,
@@ -54,10 +55,15 @@ export const api = {
   state: () => fetch('/api/state').then(j<{ settings: PublicSettings; projects: Project[]; gitUser: string }>),
   saveSettings: (patch: Record<string, unknown>) => fetch('/api/settings', send('PUT', patch)).then(j<PublicSettings>),
   claudeStatus: (deep = false) => fetch(`/api/claude/status${deep ? '?deep=1' : ''}`).then(j<ClaudeAuthStatus>),
+  claudeLoginStart: () => fetch('/api/claude/login', send('POST', {})).then(j<ClaudeLogin>),
+  claudeLoginState: () => fetch('/api/claude/login').then(j<ClaudeLogin>),
+  claudeLoginCode: (code: string) => fetch('/api/claude/login/code', send('POST', { code })).then(j<ClaudeLogin>),
+  claudeLoginCancel: () => fetch('/api/claude/login', send('DELETE')).then(j<{ ok: boolean }>),
   githubStatus: (refresh = false) => fetch(`/api/github/status${refresh ? '?refresh=1' : ''}`).then(j<GitHubAuthStatus>),
   githubLoginStart: () => fetch('/api/github/login', send('POST', {})).then(j<DeviceLogin>),
   githubLoginState: () => fetch('/api/github/login').then(j<DeviceLogin>),
   githubLoginCancel: () => fetch('/api/github/login', send('DELETE')).then(j<{ ok: boolean }>),
+  githubSetAccount: (account: string) => fetch('/api/github/account', send('PUT', { account })).then(j<GitHubAuthStatus>),
 
   addProject: (url: string, full: boolean, onLine: (o: { type: string; message?: string; project?: Project; kind?: string; detail?: string }) => void) =>
     fetch('/api/projects', send('POST', { url, full })).then((r) => readNdjson(r, onLine)),

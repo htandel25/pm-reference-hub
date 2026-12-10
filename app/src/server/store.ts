@@ -32,6 +32,8 @@ interface SettingsFile {
   defaultEffort: Effort;
   projectsDir?: string;
   theme: 'system' | 'light' | 'dark';
+  /** Which GitHub account to use when Git Credential Manager holds more than one. */
+  githubAccount?: string;
 }
 
 async function writeJsonAtomic(file: string, data: unknown, mode?: number): Promise<void> {
@@ -69,6 +71,7 @@ export class Store {
       defaultEffort: EFFORTS.some((e) => e.id === s.defaultEffort) ? (s.defaultEffort as Effort) : DEFAULT_EFFORT,
       projectsDir: s.projectsDir || undefined,
       theme: s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system',
+      githubAccount: typeof s.githubAccount === 'string' && s.githubAccount ? s.githubAccount : undefined,
     };
   }
 
