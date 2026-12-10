@@ -11,7 +11,7 @@ Install and open PM Hub for me. Go step by step, tell me in one short line what 
 
 1. Work out whether I'm on Windows or macOS.
 
-2. Run the PM Hub installer for my computer. It installs anything missing (Node.js, and Git with Git Credential Manager for the GitHub sign-in) for my user only, downloads PM Hub, builds it, adds a "PM Hub" shortcut and opens it. The first run takes a few minutes: run it in the foreground with a 15-minute timeout, wait for it to finish and don't stop it early.
+2. Run the PM Hub installer for my computer. It installs anything missing (Node.js, and Git with Git Credential Manager for the GitHub sign-in) for my user only, downloads PM Hub, builds it, adds a "PM Hub" shortcut and opens it. The first run takes a few minutes: run it in the foreground (not in the background) with the longest timeout you can use, and wait for it to finish. If it's cut off before it finishes, run the same line again: it's safe to re-run.
    - Windows: run this in PowerShell (not cmd or bash):
      irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
    - macOS: run this in a shell:

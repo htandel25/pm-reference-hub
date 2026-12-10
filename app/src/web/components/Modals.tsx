@@ -162,18 +162,31 @@ export function GitHubSignIn({ status, onSignedIn }: { status: GitHubAuthStatus 
     }, 2000);
   };
 
+  const [switching, setSwitching] = useState(false);
   const accounts = status?.accounts ?? [];
   const accountPicker =
     accounts.length > 1 ? (
       <label className="field-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         GitHub account
-        <select value={status?.account ?? ''} onChange={async (e) => onSignedIn(await api.githubSetAccount(e.target.value))}>
+        <select
+          value={status?.account ?? ''}
+          disabled={switching}
+          onChange={async (e) => {
+            setSwitching(true);
+            try {
+              onSignedIn(await api.githubSetAccount(e.target.value));
+            } finally {
+              setSwitching(false);
+            }
+          }}
+        >
           {accounts.map((a) => (
             <option key={a} value={a}>
               {a}
             </option>
           ))}
         </select>
+        {switching && <span>Switching…</span>}
       </label>
     ) : null;
 
