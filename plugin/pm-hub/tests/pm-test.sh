@@ -109,6 +109,18 @@ out=$(CWD=$SITE pmsh push --keep-mine)
 expect "keep mine pushes" "$out" "Pushed to GitHub"
 expect "keep mine result" "$(git --git-dir="$WORK/github/acme/site.git" show main:pm/meetings/shared.md)" "my edit"
 
+# ---------- filing an original: pm.sh copy ----------
+printf 'agenda\n' > "$WORK/Kickoff Agenda.txt"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt")
+expect "copy into pm/" "$out" "Saved pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt"
+[ -f "$WORK/Kickoff Agenda.txt" ] && ok || bad "copy must keep the original"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "$SITE/pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt")
+expect "copy never overwrites" "$out" "2026-12-11-kickoff-agenda-2.txt"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "src/agenda.txt"); expect "copy outside pm/" "$out" "only files into the project's pm/ folder"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/../agenda.txt"); expect "copy dot-dot" "$out" "only files into the project's pm/ folder"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/.git/x"); expect "copy into .git" "$out" ".git"
+out=$(CWD=$SITE pmsh text "$WORK/Kickoff Agenda.txt"); expect "text of a text file" "$out" "agenda"
+
 # ---------- bad input ----------
 out=$(pmsh connect "not a link"); expect "bad link" "$out" "doesn't look like a GitHub repo link"
 out=$(pmsh connect https://github.com/acme/missing); expect "missing repo" "$out" "couldn't find that repo"

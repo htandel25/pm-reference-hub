@@ -1,7 +1,7 @@
 ---
 name: pm-status
 description: Show what has changed in the PM Hub project's pm/ folder and isn't on GitHub yet, in plain words. Use when the PM asks what's waiting, what changed, what hasn't been pushed or saved, or whether they're up to date.
-allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) PowerShell(git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
 ---
 # What's waiting to be pushed
 
@@ -14,3 +14,5 @@ sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" status
 Then tell the PM, briefly and in plain words (no git jargon such as commit, rebase or origin): which files are new, changed, moved or deleted in pm/ and not on GitHub yet, whether GitHub has new changes they don't have, and anything the script flags. Show file names as links to the files. If nothing is waiting, say they're up to date. If there are changes, end with: "Run `/pm-push` when you're ready to save them to GitHub."
 
 If it says no project is connected, tell the PM to run `/pm-connect <GitHub link>`. Never run git yourself.
+
+If you have no Bash tool (Windows without Git Bash, where Claude Code uses PowerShell), run the same script through git instead: `git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" <command>`, with nothing else on the line.

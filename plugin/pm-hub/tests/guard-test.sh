@@ -148,6 +148,25 @@ B deny "unzip a.zip"
 B allow "unzip a.zip -d pm/research/a"
 B deny "tar -xzf pm/a.tgz -C src"
 
+# --- the plugin's script run through git (works without Git Bash), in Bash and in PowerShell ---
+GITRUN="git -c 'alias.pmhub=!sh' pmhub \"$SCRIPT\""
+check allow "bash: pm.sh through git" s2 "$WORK" Bash command "$GITRUN status"
+[ -f "$STATE/sessions/s2" ] && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: session s2 was not recorded"; }
+check allow "powershell: pm.sh through git" s3 "$WORK" PowerShell command "$GITRUN copy 'C:/Users/me/Downloads/brief.pdf' 'pm/briefs/2026-12-11-brief.pdf'"
+check deny "powershell: anything else" s3 "$WORK" PowerShell command "Copy-Item a.pdf pm/a.pdf"
+check deny "powershell: chained" s3 "$WORK" PowerShell command "$GITRUN where; Remove-Item -Recurse C:/x"
+check deny "powershell: variables" s3 "$WORK" PowerShell command "$GITRUN copy \$env:TEMP/a pm/a"
+check deny "powershell: another script through git" s3 "$WORK" PowerShell command "git -c 'alias.pmhub=!sh' pmhub \"$REPO/pm/evil.sh\""
+check deny "bash: another alias" s1 "$REPO" Bash command "git -c 'alias.x=!rm -rf pm' x"
+
+# --- the hook as Claude Code runs it: through git, with the script's native path ---
+NATIVE_GUARD="$PLUGIN/hooks/guard.sh"
+command -v cygpath >/dev/null 2>&1 && NATIVE_GUARD=$(cygpath -w "$NATIVE_GUARD")
+_out=$(printf '{"session_id":"s1","cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s"}}' "$(jstr "$REPO")" "$(jstr "$REPO/src/x.ts")" | git -c 'alias.pmhub=!sh' pmhub "$NATIVE_GUARD")
+printf '%s' "$_out" | grep -q '"deny"' && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: hook run through git did not block: $_out"; }
+_out=$(printf '{"session_id":"s1","cwd":"%s","tool_name":"Write","tool_input":{"file_path":"%s"}}' "$(jstr "$REPO")" "$(jstr "$REPO/pm/x.md")" | git -c 'alias.pmhub=!sh' pmhub "$NATIVE_GUARD"; echo "exit=$?")
+[ "$_out" = "exit=0" ] && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: hook run through git did not allow a pm/ write: $_out"; }
+
 # --- working inside a connected folder turns the guard on without pm.sh ---
 check deny "cwd inside the project" s-new "$REPO/pm" Write file_path "$REPO/src/x.ts"
 check allow "cwd inside the project, pm write" s-new2 "$REPO" Write file_path "$REPO/pm/x.md"

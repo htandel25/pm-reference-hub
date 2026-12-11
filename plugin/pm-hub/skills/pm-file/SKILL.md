@@ -1,7 +1,7 @@
 ---
 name: pm-file
 description: File project references into the PM Hub project's pm/ folder, and answer questions from what is filed there. Use when the PM says "file this", "save this", "add this to pm", drags or drops in files (PDF, Word, email, spreadsheet, screenshot), pastes meeting notes, a decision or a link to keep, or asks what was decided, agreed, sent or filed.
-allowed-tools: Read Glob Grep Write Edit Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) Bash(mkdir *) Bash(cp *) Bash(ls *) Bash(unzip -p *)
+allowed-tools: Read Glob Grep Write Edit Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) Bash(ls *) PowerShell(git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
 ---
 # PM Hub: filing references
 
@@ -39,8 +39,8 @@ You may read the rest of the repo for context, but only ever write inside pm/. (
 
 ## How to do it with Claude's tools
 
-- **Originals**: copy each file the PM gives you into pm/ with Bash, never move or change it: `mkdir -p "<PROJECT_DIR>/pm/briefs"` then `cp "<path the PM gave>" "<PROJECT_DIR>/pm/briefs/2026-12-09-client-brief.pdf"`. Dragged-in files arrive as a file path in the message. An image pasted straight into the chat has no file to copy: describe it in a note, and ask the PM to drag in the file itself if they want the original kept.
-- **Reading**: use the Read tool for PDFs, images, text and .eml emails. For Word, Excel and PowerPoint files read the text out of the file with `unzip -p "<file>" word/document.xml` (Excel: `xl/sharedStrings.xml`, PowerPoint: `ppt/slides/slide1.xml`, ...) and ignore the XML tags.
+- **Originals**: file each file the PM gives you with `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" copy "<path the PM gave>" "pm/briefs/2026-12-09-client-brief.pdf"` (the destination is relative to the project folder; the script creates the folder, keeps the original where it was and never overwrites: it prints the name it saved). Dragged-in files arrive as a file path in the message. An image pasted straight into the chat has no file to copy: describe it in a note, and ask the PM to drag in the file itself if they want the original kept.
+- **Reading**: use the Read tool for PDFs, images, text and .eml emails. For Word, Excel and PowerPoint files run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" text "<file>"`, which prints their text.
 - **Summaries, notes and link cards**: write markdown files with the Write tool. A summary sits next to its original with the same name and `.md` (a summary of an `.md` original ends in `-summary.md`). For a new note use `<folder>/<TODAY or the date it's about>-<short-title>.md`, lower case with dashes.
 - **INDEX.md**: the index lives in pm/ (or in the subfolder you were told to treat as the root). If it doesn't exist, create it with exactly this start:
 
@@ -58,6 +58,8 @@ You may read the rest of the repo for context, but only ever write inside pm/. (
 - **Answering questions**: search pm/ with Grep, Glob and Read.
 - **Saving to GitHub** is the PM's step: never run git, and never push. When you've filed something, end with one short line: "Check it with `/pm-status` and save it to GitHub with `/pm-push` when you're ready."
 - A guard stops any write outside pm/, git commands that change anything, and shell commands it can't check. If something is blocked, don't look for a way around it: do it with the Write and Edit tools inside pm/, or tell the PM what you couldn't do.
+
+If you have no Bash tool (Windows without Git Bash, where Claude Code uses PowerShell), run the same script through git instead: `git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" <command>`, with nothing else on the line.
 
 ## Style
 

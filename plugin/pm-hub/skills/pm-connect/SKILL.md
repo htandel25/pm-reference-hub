@@ -2,7 +2,7 @@
 name: pm-connect
 description: Connect PM Hub to a project's GitHub repo, so references can be filed into its pm/ folder. Downloads a light copy with only pm/ (the repo itself may be several GB), or reuses a copy already on this computer. Use when the PM gives a GitHub repo link to work on, or asks to connect, set up or switch the PM Hub project.
 argument-hint: <GitHub repo link> [--account <github login>]
-allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) PowerShell(git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
 ---
 # Connect PM Hub to a project repo
 
@@ -19,3 +19,5 @@ The PM asked to connect: `$ARGUMENTS`
 4. End with how to use it: "Drop files in, paste notes or a link and say *file this*. `/pm-status` shows what's waiting and `/pm-push` saves it to GitHub."
 
 Rules: run only the plugin's script (`pm.sh`), never git or other shell commands yourself. Never ask for, type or show tokens or passwords: GitHub sign-in happens in the browser through Git Credential Manager.
+
+If you have no Bash tool (Windows without Git Bash, where Claude Code uses PowerShell), run the same script through git instead: `git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" <command>`, with nothing else on the line.

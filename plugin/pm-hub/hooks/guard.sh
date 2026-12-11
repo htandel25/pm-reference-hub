@@ -4,7 +4,7 @@
 # PM Hub sessions and refuses writes that go through a symlink inside pm/. It runs on every such tool
 # call in every session, so it starts as few programs as it can. No Node.js, jq or Python.
 
-case "$0" in */*) HERE=${0%/*} ;; *) HERE=. ;; esac
+case "$0" in */*) HERE=${0%/*} ;; *\\*) HERE=${0%\\*} ;; *) HERE=. ;; esac
 ROOT=${CLAUDE_PLUGIN_ROOT:-$HERE/..}
 
 if [ "${OS:-}" = Windows_NT ]; then PMH_OS=windows

@@ -7,6 +7,8 @@
 #   pm.sh where
 #   pm.sh status
 #   pm.sh push [--message <text> | --message-stdin] [--keep-mine]
+#   pm.sh copy <file> <destination under pm/>
+#   pm.sh text <file>
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
@@ -464,10 +466,65 @@ cmd_push() {
   exit 1
 }
 
+# Copy an original the PM gave into pm/ (mirrors the app's save_reference): the destination must be
+# inside the project's pm/ folder, the original is never moved or changed, and an existing file is
+# never overwritten (a "-2" is added to the name instead).
+cmd_copy() {
+  [ $# -eq 2 ] || fail "Usage: pm.sh copy <file> <destination under pm/>"
+  need_project
+  _src=$1
+  [ -f "$_src" ] || fail "Can't find the file $_src."
+  case "$2" in /* | [A-Za-z]:* | \\*) _dst=$(pmh_lex "$2") ;; *) _dst=$(pmh_lex "$2" "$P") ;; esac
+  _root=$(pmh_fold "$(pmh_lex "$P")")
+  case "$(pmh_fold "$_dst")" in
+    "$_root"/pm/?*) ;;
+    *) fail "PM Hub only files into the project's pm/ folder ($(pmh_native "$P")/pm/). $(pmh_native "$_dst") is outside it." ;;
+  esac
+  case "/$(pmh_fold "$_dst")/" in */.git/*) fail "PM Hub doesn't write in .git folders." ;; esac
+  _dir=${_dst%/*}
+  mkdir -p "$_dir" || fail "Couldn't create $(pmh_native "$_dir")."
+  case "$(pmh_fold "$(pmh_canon "$_dir")")/" in
+    "$(pmh_fold "$(pmh_canon "$P")")"/pm/*) ;;
+    *) fail "That folder links outside pm/, so PM Hub didn't copy into it." ;;
+  esac
+  _final=$_dst
+  _n=2
+  while [ -e "$_final" ]; do
+    _base=${_dst##*/}
+    case "$_base" in *.*) _final="$_dir/${_base%.*}-$_n.${_base##*.}" ;; *) _final="$_dst-$_n" ;; esac
+    _n=$((_n + 1))
+  done
+  cp "$_src" "$_final" || fail "Couldn't copy $_src."
+  say "Saved pm/${_final#"$(pmh_lex "$P")"/pm/}"
+  say "PATH=$(pmh_native "$_final")"
+}
+
+# The text of a document, for reading it: Word, Excel and PowerPoint files are unpacked; others printed.
+cmd_text() {
+  [ $# -eq 1 ] && [ -f "$1" ] || fail "Usage: pm.sh text <file>"
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    *.docx) _parts="word/document.xml" ;;
+    *.xlsx) _parts="xl/sharedStrings.xml xl/worksheets/sheet*.xml" ;;
+    *.pptx) _parts="ppt/slides/slide*.xml" ;;
+    *) cat "$1"; return ;;
+  esac
+  command -v unzip >/dev/null 2>&1 || fail "unzip isn't installed, so PM Hub can't read this file's text."
+  # shellcheck disable=SC2086
+  unzip -p "$1" $_parts 2>/dev/null |
+    sed -e 's#</w:p>#\
+#g' -e 's#</a:p>#\
+#g' -e 's#</si>#\
+#g' -e 's#</row>#\
+#g' -e 's#<[^>]*>##g' -e 's#&amp;#\&#g; s#&lt;#<#g; s#&gt;#>#g; s#&quot;#"#g; s#&apos;#'"'"'#g' |
+    awk 'NF' | head -c 200000
+}
+
 case "${1:-}" in
   connect) shift; cmd_connect "$@" ;;
+  copy) shift; cmd_copy "$@" ;;
+  text) shift; cmd_text "$@" ;;
   where) cmd_where ;;
   status) cmd_status ;;
   push) shift; cmd_push "$@" ;;
-  *) say "Usage: pm.sh connect <GitHub link> | where | status | push [--message <text>] [--keep-mine]"; exit 2 ;;
+  *) say "Usage: pm.sh connect <GitHub link> | where | status | push [--message <text> | --message-stdin] [--keep-mine] | copy <file> <destination under pm/> | text <file>"; exit 2 ;;
 esac

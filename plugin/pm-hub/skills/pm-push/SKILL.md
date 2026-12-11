@@ -3,7 +3,7 @@ name: pm-push
 description: Save the PM Hub project's pm/ changes to GitHub (stage pm/ only, commit, pull, push).
 argument-hint: "[--keep-mine]"
 disable-model-invocation: true
-allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
+allowed-tools: Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) PowerShell(git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
 ---
 # Push pm/ to GitHub
 
@@ -21,4 +21,7 @@ The PM asked to push. Arguments: `$ARGUMENTS`
 
 4. Tell the PM the result in one or two plain sentences, with the commit link (`COMMIT=` line) as a link. The script only ever stages pm/; nothing outside it is pushed. If GitHub protects the branch, the script pushes to a branch of its own and gives a pull request link: pass it on. If it reports a clash with someone else's change, explain it and offer `/pm-push --keep-mine`.
 
-Never run git yourself and never force-push.
+Never run git yourself (other than the script, as below) and never force-push.
+
+If you have no Bash tool (Windows without Git Bash, where Claude Code uses PowerShell), run the same script through git instead: `git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" <command>`, with nothing else on the line.
+In PowerShell pass the message with `--message "<subject>"` instead of `--message-stdin`: one line of plain words, without quotes, brackets or other symbols.

@@ -34,7 +34,11 @@ END {
   } else if (tool == "NotebookEdit") {
     writepath(jget("notebook_path"), jcount("notebook_path"))
   } else if (tool == "PowerShell") {
-    block("PM Hub doesn't run PowerShell. Use the Write and Edit tools for files under pm/, or the Bash tool for simple file commands.")
+    # Without Git Bash, Claude Code only has PowerShell: then the plugin's own script, run through
+    # git (git -c 'alias.pmhub=!sh' pmhub "<plugin>/scripts/pm.sh" ...), is the only command allowed.
+    cmd = jget("command")
+    if (jcount("command") != 1 || cmd ~ /[$`;|&<>(){}\n\r@]/) psblock()
+    else { shell(cmd); if (!PMRUN || nseg != 1 || nb > 0 || np > 0) { nb = 0; np = 0; psblock() } }
   } else if (tool == "Bash") {
     if (jcount("command") != 1) block("PM Hub couldn't read this command.")
     else shell(jget("command"))
@@ -89,6 +93,10 @@ function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, 
     if (!ok) { print "DENY\tPM Hub only writes inside the project's pm/ folder. " native(pl[k]) " is outside it, so this was blocked."; return }
   }
   print "CHECK" out
+}
+
+function psblock() {
+  block("In PowerShell, PM Hub only runs its own script: git -c 'alias.pmhub=!sh' pmhub \"<plugin>/scripts/pm.sh\" <command>. Use the Write and Edit tools for files under pm/, and pm.sh copy to file an original.")
 }
 
 # ---------------- collecting what to check ----------------
@@ -347,6 +355,7 @@ function readonly(cmd) {
 
 function segment(   s, cmd, k, i, a, af, na, x, first, dest, td, opts, inplace, script, hasprog, mode, rd) {
   if (nw == 0 && nr == 0) return
+  nseg++
   for (k = 1; k <= nr; k++) target(rt[k], rf[k], "output of >")
   s = 1
   while (s <= nw && index(f[s], "q") == 0 && has("if then else elif fi do done while until ! { } time", w[s])) s++
@@ -518,6 +527,7 @@ function segment(   s, cmd, k, i, a, af, na, x, first, dest, td, opts, inplace, 
     }
     return
   }
+  if (cmd == "git" && na >= 4 && a[1] == "-c" && a[2] ~ /^alias\.[A-Za-z0-9-]+=!sh$/ && a[3] == substr(a[2], 7, index(a[2], "=") - 7) && !index(af[4], "v") && fold(lex(a[4], CWD == "?" ? "/" : CWD)) == PMSCRIPT) { PMRUN = 1; return }
   if (cmd == "git") { git(a, af, na); return }
   if (cmd == "gh") { block("PM Hub doesn't use the GitHub CLI. To save to GitHub, the PM runs /pm-push."); return }
   if (has("python python3 py node nodejs deno bun perl ruby php pwsh powershell cmd osascript eval source . exec env sudo doas su xargs timeout nice ln install dd rsync scp sftp ssh rm.exe export alias set unset declare typeset readonly local trap function case npm npx pnpm yarn pip pip3 brew winget choco start open explorer xdg-open", cmd)) {
