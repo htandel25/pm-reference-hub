@@ -1,0 +1,50 @@
+name: PM Hub Claude Code plugin
+
+# The plugin's guard hook and pm.sh are POSIX sh + awk + git, so a PM needs no Node.js.
+# Run their tests with each platform's own shell and awk: Git Bash (gawk) on Windows,
+# macOS's sh and BSD awk, and Ubuntu's dash and mawk with no Node.js on PATH.
+
+on:
+  pull_request:
+    paths: ['plugin/**', '.claude-plugin/**', 'shared/**', '.github/workflows/plugin.yml']
+  push:
+    branches: [main]
+    paths: ['plugin/**', '.claude-plugin/**', 'shared/**', '.github/workflows/plugin.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Manifests are valid JSON
+        run: |
+          for f in .claude-plugin/marketplace.json plugin/pm-hub/.claude-plugin/plugin.json plugin/pm-hub/hooks/hooks.json; do
+            python3 -m json.tool "$f" > /dev/null || python -m json.tool "$f" > /dev/null
+          done
+      - name: Guard hook
+        if: runner.os != 'Linux'
+        run: sh plugin/pm-hub/tests/guard-test.sh
+      - name: pm.sh (connect, status, push)
+        if: runner.os != 'Linux'
+        run: sh plugin/pm-hub/tests/pm-test.sh
+      - name: Guard hook and pm.sh with dash, mawk and no Node.js
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y -qq mawk dash > /dev/null
+          mkdir -p /tmp/nonode && ln -sf "$(command -v mawk)" /tmp/nonode/awk
+          export PATH="/tmp/nonode:/usr/bin:/bin"
+          ! command -v node
+          awk -W version 2>&1 | head -n 1
+          dash plugin/pm-hub/tests/guard-test.sh
+          dash plugin/pm-hub/tests/pm-test.sh

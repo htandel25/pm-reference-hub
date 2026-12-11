@@ -2,10 +2,10 @@ name: PM Hub app
 
 on:
   pull_request:
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths: ['app/**', 'shared/**', 'plugin/pm-hub/skills/pm-file/**', '.github/workflows/app.yml']
   push:
     branches: [main]
-    paths: ['app/**', '.github/workflows/app.yml']
+    paths: ['app/**', 'shared/**', 'plugin/pm-hub/skills/pm-file/**', '.github/workflows/app.yml']
 
 permissions:
   contents: read
