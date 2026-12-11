@@ -16,28 +16,64 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 export GIT_TERMINAL_PROMPT=0
 PROJECTS="$PMH_STATE/projects"
 CURRENT="$PMH_STATE/current"
-ACCOUNT_FILE="$PMH_STATE/github-account"
 
 say() { printf '%s\n' "$*"; }
 fail() { say "$*"; exit 1; }
 
 # ---------------- GitHub sign-in (Git Credential Manager, like the app) ----------------
 
+# Git Credential Manager is slow to start, so it's asked once per run, and only by commands that go
+# to GitHub (connect, status, push). PM_HUB_GCM=0 turns it off (tests use local repos).
 GCM=
-git credential-manager --version >/dev/null 2>&1 && GCM=1
+GCM_LIST=
+gcm_init() {
+  [ -z "${GCM_DONE:-}" ] || return 0
+  GCM_DONE=1
+  [ "${PM_HUB_GCM:-1}" = 0 ] && return 0
+  if _raw=$(git credential-manager github list 2>/dev/null); then
+    GCM=1
+    GCM_LIST=$(printf '%s\n' "$_raw" | tr -d '\r' | grep -E '^[A-Za-z0-9-]+$')
+  fi
+}
+gcm_accounts() { [ -n "$GCM_LIST" ] && printf '%s\n' "$GCM_LIST"; }
 
-gcm_accounts() { [ -n "$GCM" ] && git credential-manager github list 2>/dev/null | tr -d '\r' | grep -E '^[A-Za-z0-9-]+$'; }
+ACCOUNTS_FILE="$PMH_STATE/accounts" # "owner/repo<TAB>login": the account that can reach each project
 
-# The account to use: the one the PM picked, else git's configured github.com username, else the first.
-choose_account() {
+app_account() { sed -n 's/.*"githubAccount"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9-]*\)".*/\1/p' "$PMH_DATA/settings.json" 2>/dev/null | head -n 1; }
+project_account() { [ -n "${SLUG:-}" ] && awk -F '\t' -v s="$SLUG" '$1 == s { a = $2 } END { print a }' "$ACCOUNTS_FILE" 2>/dev/null; }
+
+# Accounts in the order to try: the one used for this project (or picked with --account), the PM Hub app's
+# choice, git's configured github.com username, then the rest of the signed-in accounts.
+account_order() {
   _list=$(gcm_accounts)
   [ -n "$_list" ] || return 0
-  for _want in "$(cat "$ACCOUNT_FILE" 2>/dev/null)" "$(git config --get credential.https://github.com.username 2>/dev/null)"; do
-    [ -n "$_want" ] || continue
-    _hit=$(printf '%s\n' "$_list" | grep -i -x -F -- "$_want" | head -n 1)
-    [ -n "$_hit" ] && { say "$_hit"; return 0; }
+  {
+    for _want in "$(project_account)" "$(app_account)" "$(git config --get credential.https://github.com.username 2>/dev/null)"; do
+      [ -n "$_want" ] && printf '%s\n' "$_list" | grep -i -x -F -- "$_want"
+    done
+    printf '%s\n' "$_list"
+  } | awk 'NF && !seen[tolower($0)]++'
+}
+
+choose_account() { account_order | head -n 1; }
+
+remember_account() { # $1 = login, for $SLUG
+  [ -n "$1" ] && [ -n "${SLUG:-}" ] || return 0
+  mkdir -p "$PMH_STATE"
+  { awk -F '\t' -v s="$SLUG" '$1 != s' "$ACCOUNTS_FILE" 2>/dev/null; printf '%s\t%s\n' "$SLUG" "$1"; } > "$ACCOUNTS_FILE.tmp.$$" && mv -f "$ACCOUNTS_FILE.tmp.$$" "$ACCOUNTS_FILE"
+}
+
+# With several GitHub accounts signed in, use the first one that can see the repo (never shows a window).
+find_account() { # $1 = repo URL
+  _order=$(account_order)
+  [ "$(printf '%s\n' "$_order" | grep -c .)" -gt 1 ] || { printf '%s\n' "$_order" | head -n 1; return 0; }
+  for _a in $_order; do
+    if GCM_INTERACTIVE=never git -c credential.https://github.com.helper= -c credential.https://github.com.helper=manager \
+      -c "credential.https://github.com.username=$_a" ls-remote --heads "$1" >/dev/null 2>&1; then
+      say "$_a"; return 0
+    fi
   done
-  printf '%s\n' "$_list" | head -n 1
+  printf '%s\n' "$_order" | head -n 1
 }
 
 ACCOUNT=
@@ -126,8 +162,9 @@ need_project() {
   P=$(current_project) || fail "No PM Hub project is connected yet. Run /pm-connect with the GitHub link of the project repo, for example: /pm-connect https://github.com/your-org/your-repo"
   SLUG=$(origin_slug "$P")
   URL="https://github.com/$SLUG"
-  ACCOUNT=$(choose_account)
 }
+
+use_github() { gcm_init; ACCOUNT=$(choose_account); }
 
 remote_empty() { [ -z "$(git -C "$P" for-each-ref --format='%(refname)' refs/remotes/origin | grep -v '/HEAD$')" ]; }
 
@@ -204,8 +241,13 @@ cmd_connect() {
   [ -n "$SLUG" ] || fail "That doesn't look like a GitHub repo link. It should look like https://github.com/your-org/your-repo"
   URL="https://github.com/$SLUG"
   mkdir -p "$PMH_STATE"
-  if [ -n "$WANT_ACCOUNT" ]; then printf '%s\n' "$WANT_ACCOUNT" > "$ACCOUNT_FILE"; fi
-  ACCOUNT=$(choose_account)
+  gcm_init
+  if [ -n "$WANT_ACCOUNT" ]; then
+    ACCOUNT=$(gcm_accounts | grep -i -x -F -- "$WANT_ACCOUNT" | head -n 1)
+    [ -n "$ACCOUNT" ] || ACCOUNT=$WANT_ACCOUNT
+  else
+    ACCOUNT=$(find_account "$URL.git")
+  fi
   find "$PMH_STATE/sessions" -type f -mtime +30 -exec rm -f {} + 2>/dev/null
 
   # Reuse a clone of this repo if there is one: the given folder, the current folder, a connected
@@ -256,6 +298,7 @@ cmd_connect() {
   prepare_clone
   detect_branch
   remember_project "$P"
+  remember_account "$ACCOUNT"
   NATIVE=$(pmh_native "$P")
   say ""
   say "Connected to $SLUG."
@@ -284,7 +327,6 @@ cmd_connect() {
 
 cmd_where() {
   need_project
-  [ -n "$(git -C "$P" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null)" ] || remote_empty || detect_branch
   say "PROJECT_DIR=$(pmh_native "$P")"
   say "PM_DIR=$(pmh_native "$P")/pm"
   say "REPO=$SLUG"
@@ -312,6 +354,7 @@ pm_changes() {
 
 cmd_status() {
   need_project
+  use_github
   BRANCH=$(branch_of)
   if ! _out=$(GCM_INTERACTIVE=never G -C "$P" fetch --prune --quiet origin 2>&1); then
     FETCH_NOTE="(Couldn't check GitHub just now, so this only shows what's on this computer: $(explain "$_out" fetch))"
@@ -405,6 +448,7 @@ cmd_push() {
     esac
   done
   need_project
+  use_github
   BRANCH=$(branch_of)
   [ -d "$P/.git/rebase-merge" ] || [ -d "$P/.git/rebase-apply" ] && git -C "$P" rebase --abort >/dev/null 2>&1
 

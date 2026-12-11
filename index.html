@@ -101,6 +101,8 @@
   .quick-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--cobalt); }
   .quick-pane { padding: 16px; }
   .quick-pane > p { margin: 0 0 8px; }
+  .plugin-steps { margin: 8px 0; padding-left: 24px; }
+  .plugin-steps li { margin: 0 0 8px; }
 
   .copybox { display: flex; align-items: stretch; background: var(--code-bg); color: var(--code-ink); margin: 8px 0 8px; border-left: 4px solid var(--cobalt); }
   .copybox pre { margin: 0; padding: 16px; flex: 1; min-width: 0; overflow-x: auto; font: 14px/24px var(--mono); white-space: pre; }
@@ -187,6 +189,7 @@
       <div class="quick-tabs" role="tablist" aria-label="How to install">
         <button type="button" role="tab" id="qt-run" aria-controls="qp-run" aria-selected="true">Quick start</button>
         <button type="button" role="tab" id="qt-claude" aria-controls="qp-claude" aria-selected="false">Or paste this into Claude Code</button>
+        <button type="button" role="tab" id="qt-plugin" aria-controls="qp-plugin" aria-selected="false">Use it inside Claude</button>
       </div>
       <div class="quick-pane" id="qp-run" role="tabpanel" aria-labelledby="qt-run">
         <div data-for="win">
@@ -218,6 +221,17 @@
 4. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with &quot;pm-hub&quot;. If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe &quot;%LOCALAPPDATA%\PMHub\PM Hub.vbs&quot;; macOS: open &quot;$HOME/Applications/PM Hub.app&quot;), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
 
 5. Finish with three short lines: where PM Hub is installed, how to open it next time (the first time I add a project, PM Hub asks me to sign in to GitHub in my browser), and that running this prompt again updates it.</pre><button class="copy" data-copy="install-prompt" type="button">Copy prompt</button></div>
+      </div>
+      <div class="quick-pane" id="qp-plugin" role="tabpanel" aria-labelledby="qt-plugin" hidden>
+        <p>Already use Claude for coding (the <b>Code</b> tab in the Claude desktop app, or the <code>claude</code> command)? Add PM Hub to it and file references without leaving Claude: nothing else to install. Type these two lines into Claude, one at a time:</p>
+        <div class="copybox"><pre id="plugin-lines">/plugin marketplace add htandel25/pm-reference-hub
+/plugin install pm-hub@pm-reference-hub</pre><button class="copy" data-copy="plugin-lines" type="button">Copy</button></div>
+        <ol class="plugin-steps">
+          <li>Start a new chat and type <code>/pm-connect</code> with your project's GitHub link, for example <code>/pm-connect https://github.com/acme/website</code>. Claude downloads just the <code>pm/</code> folder. The first time, GitHub opens in your browser: click <b>Authorize</b>.</li>
+          <li>Drag in a brief, paste meeting notes or a link, and say <b>file this</b>. Claude keeps the original, writes a summary next to it and updates <code>pm/INDEX.md</code>. It can only write inside <code>pm/</code>.</li>
+          <li><code>/pm-status</code> shows what isn't on GitHub yet; <code>/pm-push</code> saves it.</li>
+        </ol>
+        <p class="muted">Needs Git (on Windows, Git for Windows; on a Mac, Apple's command line tools). Until PM Hub is on <code>main</code>, use <code>/plugin marketplace add https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app</code> as the first line.</p>
       </div>
     </div>
 

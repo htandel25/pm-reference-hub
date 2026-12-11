@@ -13,6 +13,7 @@ trap 'rm -rf "$WORK"' EXIT
 export PM_HUB_DATA_DIR="$WORK/data"
 export GIT_CONFIG_GLOBAL="$WORK/gitconfig"
 export GIT_CONFIG_NOSYSTEM=1
+export PM_HUB_GCM=0
 git config --global user.name "Test PM"
 git config --global user.email "pm@example.com"
 git config --global init.defaultBranch main
