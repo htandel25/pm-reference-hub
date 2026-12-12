@@ -11,7 +11,7 @@ Run this one Bash command:
 sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" status
 ```
 
-Then tell the PM, briefly and in plain words (no git jargon such as commit, rebase or origin): which files are new, changed, moved or deleted in pm/ and not on GitHub yet, whether GitHub has new changes they don't have, and anything the script flags. Show file names as links to the files. If nothing is waiting, say they're up to date. If there are changes, end with: "Run `/pm-push` when you're ready to save them to GitHub."
+Then tell the PM, briefly and in plain words (no git jargon such as commit, rebase or origin): which files are new, changed, moved or deleted in pm/ and not on GitHub yet, whether GitHub has new changes they don't have, and anything the script flags. Show file names as links to the files. A `.md` file next to a file of the same name is that file's summary: that is how PM Hub files things, not a duplicate. If nothing is waiting, say they're up to date. If there are changes, end with: "Run `/pm-push` when you're ready to save them to GitHub."
 
 If it says no project is connected, tell the PM to run `/pm-connect <GitHub link>`. Never run git yourself.
 

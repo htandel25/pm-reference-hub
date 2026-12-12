@@ -15,6 +15,8 @@ The PM asked to connect: `$ARGUMENTS`
    sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" connect "<GitHub link>"
    ```
 
+   On a slow connection a big repo can take longer than that. If the command moves to the background, tell the PM it's still downloading (and to click Authorize if a GitHub window opened), then wait for it to finish.
+
 3. Tell the PM, in plain words and a few short lines: which repo is connected, the folder it's in, whether the repo is empty on GitHub, what's already in pm/, and which GitHub account is used. Don't paste the `PROJECT_DIR=` / `REPO=` lines; they're for you. If it failed, pass on the script's explanation and what to do next.
 4. End with how to use it: "Drop files in, paste notes or a link and say *file this*. `/pm-status` shows what's waiting and `/pm-push` saves it to GitHub."
 
