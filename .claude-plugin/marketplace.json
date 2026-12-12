@@ -1,0 +1,12 @@
+{
+  "name": "pm-reference-hub",
+  "description": "PM Hub for Claude Code: file project references into a repo's pm/ folder from inside Claude.",
+  "owner": { "name": "Horizontal Digital" },
+  "plugins": [
+    {
+      "name": "pm-hub",
+      "source": "./plugin/pm-hub",
+      "description": "File briefs, SOWs, meeting notes, emails and links into pm/ by talking to Claude; /pm-connect, /pm-status, /pm-push."
+    }
+  ]
+}

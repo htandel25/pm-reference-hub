@@ -1,0 +1,19 @@
+{
+  "description": "PM Hub guard: in a PM Hub session (one that ran /pm-connect, /pm-status, /pm-push or filing, or that works inside a connected project folder), Claude may only write inside the project's pm/ folder, runs no git command that changes anything (pushing is /pm-push's job) and no program the guard can't check. Other sessions are left alone. It runs through git (Git's own sh), so it works on Windows even when Claude Code uses PowerShell, and needs no Node.js.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git",
+            "args": ["-c", "alias.pmhub=!sh", "pmhub", "${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh"],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

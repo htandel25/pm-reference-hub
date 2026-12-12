@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#000000">
+<title>PM Reference Hub: upload</title>
+<style>
+  /* Horizontal Digital (HZTL) brand tokens. Only approved palette colours are used. */
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 400; font-style: normal;
+    src: local("Modern Era"), local("Modern Era Regular"), local("ModernEra-Regular"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 500; font-style: normal;
+    src: local("Modern Era Medium"), local("ModernEra-Medium"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 700; font-style: normal;
+    src: local("Modern Era Bold"), local("ModernEra-Bold"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 900; font-style: normal;
+    src: local("Modern Era Black"), local("ModernEra-Black"); }
+  :root {
+    --hztl-white: #ffffff; --hztl-black: #000000;
+    --hztl-200: #f5f5f5; --hztl-300: #cfcdc8; --hztl-400: #787779; --hztl-500: #515152;
+    --hztl-600: #2f2d2e; --hztl-700: #1e1e1e;
+    --cobalt: #182fff; --petal: #ff9ae9; --fireburst: #ff5722;
+
+    --bg: var(--hztl-200); --card: var(--hztl-white); --text: var(--hztl-black); --muted: var(--hztl-500);
+    --line: var(--hztl-300); --field: var(--hztl-white); --field-line: var(--hztl-400);
+    --accent: var(--cobalt); --accent-ink: var(--hztl-white); --link: var(--cobalt);
+    --ok: var(--cobalt); --err: var(--fireburst); --drop: var(--hztl-200);
+    --head-bg: var(--hztl-black); --head-ink: var(--hztl-white);
+    --font: "HZTL Modern Era", "Modern Era", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: var(--hztl-black); --card: var(--hztl-700); --text: var(--hztl-white); --muted: var(--hztl-300);
+      --line: var(--hztl-600); --field: var(--hztl-black); --field-line: var(--hztl-500);
+      --link: var(--petal); --ok: var(--petal); --drop: var(--hztl-600);
+      --head-bg: var(--hztl-black); --head-ink: var(--hztl-white); color-scheme: dark; }
+  }
+  @media (prefers-color-scheme: dark) { .brand { border-bottom: 1px solid var(--line); } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 400 16px/24px var(--font); overflow-x: hidden; }
+
+  /* Header: black structural band with the primary Horizontal logo (vector copied from the brand guidelines). */
+  .brand { background: var(--head-bg); color: var(--head-ink); position: relative; overflow: hidden; }
+  .brand-in { max-width: 792px; margin: 0 auto; padding: 24px 16px; display: flex; align-items: center; min-height: 112px; }
+  .logo { display: block; height: 48px; width: auto; flex: none; }
+  /* Lively Lines: quarter-circle arc + bar, used once as a header accent. */
+  .arc { position: absolute; right: 0; bottom: 0; width: 112px; height: 112px;
+    border-top-left-radius: 112px; background: var(--cobalt); pointer-events: none; }
+  .arc::before { content: ""; position: absolute; right: 112px; bottom: 0; width: 56px; height: 8px; background: var(--cobalt); }
+
+  main { max-width: 792px; margin: 0 auto; padding: 40px 16px 64px; }
+  h1 { font-weight: 900; font-size: 40px; line-height: 1.125; letter-spacing: -0.03em; margin: 0 0 8px; }
+  h2 { font-weight: 900; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; margin: 0 0 16px; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
+  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.875em;
+    background: var(--drop); padding: 0 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: 24px; margin-bottom: 16px; }
+  label { display: block; font-weight: 700; font-size: 14px; line-height: 16px; margin: 16px 0 8px; }
+  label:first-of-type { margin-top: 0; }
+  .row label { margin-top: 16px; }
+  .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=url], textarea {
+    width: 100%; min-height: 48px; padding: 12px; border: 1px solid var(--field-line); border-radius: 0;
+    background: var(--field); color: var(--text); font: inherit; }
+  input::placeholder, textarea::placeholder { color: var(--hztl-400); opacity: 1; }
+  input:hover, textarea:hover { border-color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--accent); }
+  textarea { min-height: 144px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .row > div { min-width: 0; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0; } }
+  button { border: 2px solid var(--accent); border-radius: 0; padding: 10px 22px; min-height: 48px;
+    font: inherit; font-weight: 700; letter-spacing: 0.01em;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--hztl-black); border-color: var(--hztl-black); }
+  @media (prefers-color-scheme: dark) {
+    button:hover:not(:disabled) { background: var(--hztl-white); border-color: var(--hztl-white); color: var(--hztl-black); }
+  }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--field-line); min-height: 0; font-weight: 500; }
+  button.ghost:hover:not(:disabled) { background: transparent; color: var(--text); border-color: var(--text); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .actions { display: flex; gap: 16px; align-items: center; margin-top: 24px; flex-wrap: wrap; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 16px; margin-top: 16px; }
+  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 24px; flex-wrap: wrap; }
+  .tab { background: none; color: var(--muted); border: 0; border-radius: 0; padding: 8px 16px; min-height: 48px;
+    border-bottom: 4px solid transparent; margin-bottom: -1px; font-weight: 700; white-space: nowrap; }
+  .tab:hover:not(:disabled) { background: none; color: var(--text); border-color: transparent; border-bottom-color: var(--line); }
+  .tab.on, .tab.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent); }
+  @media (prefers-color-scheme: dark) { .tab:hover:not(:disabled) { background: none; color: var(--text); } }
+  .pane { display: none; } .pane.on { display: block; }
+  .drop { border: 2px dashed var(--field-line); border-radius: 0; padding: 32px 16px; text-align: center;
+    color: var(--text); font-weight: 700; cursor: pointer; }
+  .drop .hint { display: inline-block; margin-top: 8px; }
+  .drop:hover { border-color: var(--text); }
+  .drop.over { background: var(--drop); border-color: var(--accent); border-style: solid; }
+  ul.files { list-style: none; padding: 0; margin: 16px 0 0; }
+  ul.files li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0;
+    border-bottom: 1px solid var(--line); font-size: 14px; word-break: break-all; }
+  .status { font-size: 14px; line-height: 20px; min-height: 1.5em; white-space: pre-wrap; flex: 1 1 200px; min-width: 0; }
+  .status.ok, .status.err { padding-left: 12px; border-left: 4px solid; font-weight: 500; color: var(--text); }
+  .status.ok { border-left-color: var(--ok); } .status.err { border-left-color: var(--err); }
+  .ok { color: var(--ok); } .err { color: var(--err); }
+  a { color: var(--link); text-underline-offset: 2px; }
+  a:hover { color: var(--text); }
+  .locked { opacity: .45; pointer-events: none; }
+  .signin { margin: 0 0 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  .signin-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .who { font-size: 16px; overflow-wrap: anywhere; }
+  .note { margin: 8px 0 0; font-size: 14px; }
+  [hidden] { display: none !important; }
+  .tokenbox { margin-top: 16px; }
+  .tokenbox summary { cursor: pointer; color: var(--link); font-weight: 700; font-size: 14px; line-height: 24px;
+    text-decoration: underline; text-underline-offset: 2px; width: max-content; max-width: 100%; }
+  .tokenbox summary:hover { color: var(--text); }
+  .tokenbox label { margin-top: 16px; }
+  @media (max-width: 560px) {
+    .brand-in { min-height: 96px; }
+    .logo { height: 40px; }
+    .arc { width: 80px; height: 80px; border-top-left-radius: 80px; }
+    .arc::before { right: 80px; width: 40px; }
+    main { padding-top: 32px; }
+    h1 { font-size: 32px; }
+    .card { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="brand-in">
+    <svg class="logo" role="img" aria-label="Horizontal" viewBox="0 0 233.95 119.29"><path fill="currentColor" d="M37.76 25.75L37.76 4.29L52.12 4.29L52.12 59.94L37.76 59.94L37.76 37.13L17.03 37.13L17.03 59.94L2.67 59.94L2.67 4.29L17.03 4.29L17.03 25.75L37.76 25.75M103.72 41.03C103.72 53.85 93.16 61.18 81.07 61.18C68.98 61.18 58.42 53.95 58.42 41.03C58.42 28.1 68.98 20.81 81.07 20.81C93.16 20.81 103.72 28.1 103.72 41.03M72.49 41.03C72.49 45.83 75.64 49.5 81.07 49.5C86.5 49.5 89.65 45.8 89.65 41.03C89.65 36.38 86.5 32.45 81.07 32.45C75.64 32.45 72.49 36.38 72.49 41.03M123.05 28.27L123.18 28.27C125.75 23.62 130.13 21.56 135.33 21.56L137.9 21.56L137.9 34.48C136.08 33.44 134.29 33.24 132.24 33.24C124.84 33.24 123.02 38.18 123.02 44.69L123.02 59.97L109.66 59.97L109.66 22.12L123.02 22.12L123.02 28.3L123.05 28.27M158.3 7.52C158.3 11.65 154.92 15.05 150.83 15.05C146.73 15.05 143.35 11.65 143.35 7.52C143.35 3.4 146.73 0 150.83 0C154.92 0 158.3 3.4 158.3 7.52M157.49 59.9L144.13 59.9L144.13 22.05L157.49 22.05L157.49 59.9M233.94 30.69L233.94 41.75L167.04 41.75L167.04 30.69L233.94 30.69M38.11 106.89L38.11 118.04L0 118.04L17.68 91.35L2.34 91.35L2.34 80.19L39.87 80.19L22.29 106.89L38.11 106.89M87.27 99.13C87.27 111.96 76.71 119.29 64.63 119.29C52.54 119.29 41.98 112.06 41.98 99.13C41.98 86.21 52.54 78.91 64.63 78.91C76.71 78.91 87.27 86.21 87.27 99.13M56.05 99.13C56.05 103.94 59.2 107.61 64.63 107.61C70.05 107.61 73.2 103.91 73.2 99.13C73.2 94.36 70.05 90.56 64.63 90.56C59.2 90.56 56.05 94.49 56.05 99.13M106.64 85.03L106.77 85.03C109.86 80.45 113.59 78.91 118.79 78.91C128.9 78.91 132.92 85.33 132.92 94.62L132.92 118.01L119.57 118.01L119.57 99.56C119.57 95.93 120.16 89.58 113.56 89.58C108.13 89.58 106.61 93.64 106.61 98.35L106.61 117.98L93.25 117.98L93.25 80.12L106.61 80.12L106.61 85L106.64 85.03M157.58 118.04L144.26 118.04L144.26 91.24L137.37 91.24L137.37 80.19L144.26 80.19L144.26 68.83L157.58 68.83L157.58 80.19L165.12 80.19L165.12 91.24L157.58 91.24L157.58 118.04M211.72 118.04L198.36 118.04L198.36 113.82L198.2 113.82C195.86 117.58 191.25 119.29 186.83 119.29C175.68 119.29 167.85 109.93 167.85 99.07C167.85 88.21 175.55 78.91 186.7 78.91C191.02 78.91 195.57 80.55 198.36 83.85L198.36 80.16L211.72 80.16L211.72 118.01L211.72 118.04M181.66 99.17C181.66 103.97 184.81 107.64 190.24 107.64C195.67 107.64 198.82 103.94 198.82 99.17C198.82 94.52 195.67 90.59 190.24 90.59C184.81 90.59 181.66 94.52 181.66 99.17M233.95 118.04L220.59 118.04L220.59 56.79L233.95 56.79L233.95 118.04"/></svg>
+    <span class="arc" aria-hidden="true"></span>
+  </div>
+</header>
+<main>
+  <p class="sub" style="margin-bottom:16px"><a href="./">← PM Hub: the desktop chat app for PMs</a></p>
+  <h1>PM Reference Hub</h1>
+  <p class="sub">Add files, notes and links to your project's GitHub repo. Everything lands in its <code>pm</code> folder.</p>
+
+  <section class="card">
+    <h2>1. Connect your project</h2>
+    <div class="signin" id="signinBox">
+      <div class="signin-row">
+        <button id="signin" type="button">Sign in with GitHub</button>
+        <span id="who" class="who" hidden>Signed in as <strong id="whoName"></strong></span>
+        <button id="signout" class="ghost" type="button" hidden>Sign out</button>
+      </div>
+      <p id="signinNote" class="hint note" hidden>Sign-in with GitHub isn't set up on this page yet. Use an access token instead.</p>
+    </div>
+    <label for="repo">GitHub repo link</label>
+    <input id="repo" type="url" placeholder="https://github.com/your-org/your-project">
+    <div class="row">
+      <div>
+        <label for="user">Your GitHub username <span class="hint">(filled in when you sign in)</span></label>
+        <input id="user" type="text" placeholder="jane-pm">
+      </div>
+      <div>
+        <label for="folder">Folder <span class="hint">(default pm)</span></label>
+        <input id="folder" type="text" value="pm">
+      </div>
+    </div>
+    <details class="tokenbox" id="tokenBox">
+      <summary>Use an access token instead</summary>
+      <label for="token">Access token <span class="hint">· a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for this repo with Contents: Read and write, or a <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=PM%20Reference%20Hub" target="_blank" rel="noopener">classic token</a> with the <code>repo</code> scope (needed when the repo is on someone else's personal account)</span></label>
+      <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
+    </details>
+    <label class="check"><input id="remember" type="checkbox"> Remember the token on this computer</label>
+    <div class="actions">
+      <button id="connect">Connect</button>
+      <span id="connStatus" class="status"></span>
+    </div>
+  </section>
+
+  <section class="card locked" id="addCard">
+    <h2>2. Add a reference</h2>
+    <div class="tabs">
+      <button class="tab on" data-pane="pFiles">Files</button>
+      <button class="tab" data-pane="pText">Text note</button>
+      <button class="tab" data-pane="pLink">Link</button>
+    </div>
+
+    <div class="pane on" id="pFiles">
+      <div class="drop" id="drop">Drop files here or click to choose<br><span class="hint">PDF, Word, images, spreadsheets, anything</span></div>
+      <input id="fileInput" type="file" multiple hidden>
+      <ul class="files" id="picked"></ul>
+    </div>
+
+    <div class="pane" id="pText">
+      <label for="noteTitle">Title</label>
+      <input id="noteTitle" type="text" placeholder="Kick-off meeting notes">
+      <label for="noteBody">Note</label>
+      <textarea id="noteBody" placeholder="Paste or type anything: requirements, meeting notes, client feedback…"></textarea>
+    </div>
+
+    <div class="pane" id="pLink">
+      <label for="linkUrl">Link</label>
+      <input id="linkUrl" type="url" placeholder="https://www.figma.com/…">
+      <label for="linkTitle">Title</label>
+      <input id="linkTitle" type="text" placeholder="Homepage designs">
+      <label for="linkNote">Why it matters <span class="hint">(optional)</span></label>
+      <textarea id="linkNote" style="min-height:80px"></textarea>
+    </div>
+
+    <label for="sub">Subfolder <span class="hint">(optional, e.g. meetings or designs)</span></label>
+    <input id="sub" type="text" placeholder="">
+    <div class="actions">
+      <button id="send">Add to GitHub</button>
+      <span id="sendStatus" class="status"></span>
+    </div>
+  </section>
+
+  <section class="card locked" id="listCard">
+    <h2>What's in the folder</h2>
+    <ul class="files" id="existing"><li class="hint">Connect to see files.</li></ul>
+  </section>
+</main>
+
+<script>
+// ---------- config ----------
+// URL of the "Sign in with GitHub" service (the Cloudflare Worker in worker/), with no trailing path,
+// e.g. 'https://pm-hub-signin.your-subdomain.workers.dev'. Leave empty to hide sign-in. See docs/SIGN-IN-SETUP.md.
+const SIGNIN_URL = '';
+
+const $ = id => document.getElementById(id);
+const API = 'https://api.github.com';
+const state = { owner: '', repo: '', branch: '', files: [] };
+
+// ---------- saved settings ----------
+function load(k) { try { return localStorage.getItem('pmhub.' + k) || ''; } catch { return ''; } }
+function save(k, v) { try { v ? localStorage.setItem('pmhub.' + k, v) : localStorage.removeItem('pmhub.' + k); } catch {} }
+$('repo').value = load('repo'); $('user').value = load('user');
+$('folder').value = load('folder') || 'pm'; $('token').value = load('token');
+$('remember').checked = !!load('token');
+function session(k, v) {
+  try { if (v === undefined) return sessionStorage.getItem('pmhub.' + k) || '';
+    v ? sessionStorage.setItem('pmhub.' + k, v) : sessionStorage.removeItem('pmhub.' + k); } catch { return v === undefined ? null : undefined; }
+}
+
+// ---------- helpers ----------
+function setStatus(el, msg, kind) { el.textContent = msg; el.className = 'status ' + (kind || ''); }
+function parseRepo(input) {
+  const s = input.trim().replace(/\.git$/, '').replace(/\/+$/, '');
+  const m = s.match(/github\.com[/:]([^/]+)\/([^/#?]+)/i) || s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  return m ? { owner: m[1], repo: m[2] } : null;
+}
+function cleanPart(s) { return s.trim().replace(/\s+/g, '-').replace(/[^\w.\-]/g, '').replace(/^\.+/, ''); }
+function cleanPath(s) { return s.split('/').map(cleanPart).filter(Boolean).join('/'); }
+function slug(s) { return cleanPart(s.toLowerCase()).slice(0, 60) || 'note'; }
+function today() { return new Date().toISOString().slice(0, 10); }
+function stamp() { return new Date().toISOString().replace(/[-:]/g, '').slice(0, 15); }
+function folderPath() {
+  const base = cleanPath($('folder').value) || 'pm';
+  const sub = cleanPath($('sub').value);
+  return sub ? base + '/' + sub : base;
+}
+function encodePath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
+function textToB64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(r.error); r.readAsDataURL(file);
+  });
+}
+async function gh(path, opts = {}) {
+  const res = await fetch(API + path, { ...opts, headers: {
+    'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+    'Authorization': 'Bearer ' + $('token').value.trim(), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) { const e = new Error((data && data.message) || res.statusText); e.status = res.status; throw e; }
+  return data;
+}
+function friendly(e) {
+  const msg = e.message || '';
+  if (e.status === 401) return 'GitHub did not accept the token. If you signed in, sign in again. If you pasted a token, check it was copied fully and has not expired.';
+  if (e.status === 403 && /OAuth App access restrictions/i.test(msg)) return 'The organisation that owns this repo has to approve this sign-in app first. Ask an organisation owner, or use an access token instead.';
+  if (e.status === 403 && /SAML/i.test(msg)) return 'This organisation uses single sign-on. Authorise this sign-in (or your token) for the organisation on GitHub, then try again.';
+  if (e.status === 403) return 'This account or token cannot write to this repo. You need write access to the repo, and a token needs Contents: Read and write (fine-grained) or the repo scope (classic).';
+  if (e.status === 404) return "Repo not found, or this account can't see it. Check the link. The repo may be private: if it belongs to someone else's personal account (not an organisation), a fine-grained token can't reach it. Use Sign in with GitHub, or a classic token with the repo scope.";
+  if (e.status === 422) return 'GitHub rejected the file: ' + e.message;
+  return e.message || String(e);
+}
+
+// ---------- connect ----------
+$('connect').onclick = async () => {
+  const st = $('connStatus');
+  const r = parseRepo($('repo').value);
+  if (!r) return setStatus(st, 'Paste a link like https://github.com/org/project', 'err');
+  if (!$('token').value.trim()) {
+    if (!SIGNIN_URL) $('tokenBox').open = true;
+    return setStatus(st, SIGNIN_URL ? 'Sign in with GitHub first, or use an access token instead.' : 'Add an access token (see the link above).', 'err');
+  }
+  setStatus(st, 'Connecting…');
+  if (!$('user').value.trim()) {
+    try { await fillUser(); } catch (e) { return setStatus(st, friendly(e), 'err'); }
+  }
+  if (!$('user').value.trim()) return setStatus(st, 'Add your GitHub username.', 'err');
+  try {
+    const info = await gh(`/repos/${r.owner}/${r.repo}`);
+    if (info.permissions && !info.permissions.push) throw Object.assign(new Error(''), { status: 403 });
+    Object.assign(state, { owner: info.owner.login, repo: info.name, branch: info.default_branch });
+    save('repo', $('repo').value.trim()); save('user', $('user').value.trim()); save('folder', $('folder').value.trim());
+    save('token', $('remember').checked ? $('token').value.trim() : '');
+    setStatus(st, `Connected to ${info.full_name} (branch ${info.default_branch})`, 'ok');
+    $('addCard').classList.remove('locked'); $('listCard').classList.remove('locked');
+    refreshList();
+  } catch (e) { setStatus(st, friendly(e), 'err'); }
+};
+
+async function refreshList() {
+  const ul = $('existing'); const base = cleanPath($('folder').value) || 'pm';
+  ul.innerHTML = '<li class="hint">Loading…</li>';
+  try {
+    const items = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(base)}?ref=${encodeURIComponent(state.branch)}`);
+    const list = Array.isArray(items) ? items : [items];
+    ul.innerHTML = list.length ? '' : '<li class="hint">Empty.</li>';
+    list.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
+    for (const it of list) {
+      const li = document.createElement('li');
+      const a = document.createElement('a'); a.href = it.html_url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = (it.type === 'dir' ? '📁 ' : '📄 ') + it.name;
+      const s = document.createElement('span'); s.className = 'hint';
+      s.textContent = it.type === 'dir' ? 'folder' : (it.size / 1024).toFixed(1) + ' KB';
+      li.append(a, s); ul.append(li);
+    }
+  } catch (e) {
+    ul.innerHTML = '';
+    const li = document.createElement('li'); li.className = 'hint';
+    li.textContent = e.status === 404 ? `No ${base} folder yet. It is created with your first upload.` : friendly(e);
+    ul.append(li);
+  }
+}
+
+// ---------- sign in with GitHub ----------
+const AUTH_ERRORS = {
+  access_denied: 'Sign-in was cancelled on GitHub.',
+  state_mismatch: 'Sign-in expired or was started in another window. Please sign in again.',
+  missing_code: 'GitHub did not complete the sign-in. Please sign in again.',
+  bad_verification_code: 'Sign-in took too long. Please sign in again.',
+  not_configured: 'The sign-in service is not set up yet. Use an access token instead.',
+  redirect_uri_mismatch: 'Sign-in is not set up correctly (callback URL mismatch). Ask the page owner to check the setup, or use an access token instead.',
+  incorrect_client_credentials: 'Sign-in is not set up correctly (app credentials). Ask the page owner to check the setup, or use an access token instead.',
+  exchange_failed: 'Could not reach GitHub to finish signing in. Please try again.',
+};
+function showSignedIn(login) {
+  const signedIn = load('source') === 'signin' && !!$('token').value.trim();
+  $('who').hidden = !(signedIn && login);
+  $('whoName').textContent = login ? '@' + login : '';
+  $('signin').hidden = signedIn;
+  $('signout').hidden = !$('token').value.trim();
+}
+async function fillUser() {
+  const me = await gh('/user');
+  if (me && me.login) { $('user').value = me.login; save('user', me.login); }
+  return me && me.login;
+}
+function signOut(quiet) {
+  $('token').value = ''; save('token', ''); save('source', '');
+  Object.assign(state, { owner: '', repo: '', branch: '' });
+  $('addCard').classList.add('locked'); $('listCard').classList.add('locked');
+  $('existing').innerHTML = '<li class="hint">Connect to see files.</li>';
+  showSignedIn('');
+  if (!quiet) setStatus($('connStatus'), 'Signed out. The token was removed from this page and this computer.', 'ok');
+}
+$('signout').onclick = () => signOut(false);
+$('token').addEventListener('input', () => { if (load('source') === 'signin') save('source', ''); showSignedIn(''); });
+
+if (!SIGNIN_URL) {
+  $('signin').disabled = true; $('signinNote').hidden = false; $('tokenBox').open = true;
+} else {
+  $('signin').onclick = () => {
+    // Keep what the PM typed: the page is reloaded when GitHub sends them back.
+    save('repo', $('repo').value.trim()); save('folder', $('folder').value.trim());
+    session('remember', $('remember').checked ? '1' : 'no');
+    const nonce = Math.random().toString(36).slice(2);
+    session('pending', nonce);
+    location.href = SIGNIN_URL.replace(/\/+$/, '') + '/login';
+  };
+  if (load('token') && load('source') !== 'signin') $('tokenBox').open = true;
+}
+
+(async function handleSignInReturn() {
+  const st = $('connStatus');
+  if (location.hash.length > 1) {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (p.has('access_token') || p.has('auth_error')) {
+      // Remove the token from the address bar and history straight away.
+      history.replaceState(null, '', location.pathname + location.search);
+      const pending = session('pending');
+      session('pending', '');
+      const rememberPref = session('remember'); session('remember', '');
+      if (p.has('auth_error')) {
+        const code = p.get('auth_error');
+        return setStatus(st, AUTH_ERRORS[code] || `Sign-in failed (${code}). Please try again, or use an access token instead.`, 'err');
+      }
+      if (pending === '') return setStatus(st, 'Ignored a sign-in link that this page did not start. Click Sign in with GitHub.', 'err');
+      $('token').value = p.get('access_token');
+      save('source', 'signin');
+      if (rememberPref) $('remember').checked = rememberPref === '1';
+      save('token', $('remember').checked ? $('token').value.trim() : '');
+      setStatus(st, 'Signed in. Checking your GitHub account…');
+      try {
+        const login = await fillUser();
+        showSignedIn(login);
+        if (parseRepo($('repo').value)) $('connect').click();
+        else setStatus(st, `Signed in as @${login}. Paste the repo link and click Connect.`, 'ok');
+      } catch (e) {
+        signOut(true);
+        setStatus(st, 'Sign-in finished but GitHub did not accept the token: ' + friendly(e), 'err');
+      }
+      return;
+    }
+  }
+  // Saved sign-in from an earlier visit: show who is signed in.
+  if (load('source') === 'signin' && $('token').value.trim()) {
+    showSignedIn('');
+    try { showSignedIn(await fillUser()); } catch (e) { if (e.status === 401) { signOut(true); setStatus(st, 'Your sign-in has expired. Please sign in again.', 'err'); } }
+  } else showSignedIn('');
+})();
+
+// ---------- tabs ----------
+let pane = 'pFiles';
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
+  pane = t.dataset.pane;
+});
+
+// ---------- file picking ----------
+const drop = $('drop');
+drop.onclick = () => $('fileInput').click();
+$('fileInput').onchange = e => addFiles(e.target.files);
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+function addFiles(list) { state.files.push(...list); renderPicked(); $('fileInput').value = ''; }
+function renderPicked() {
+  const ul = $('picked'); ul.innerHTML = '';
+  state.files.forEach((f, i) => {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
+    const x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'Remove'; x.style.padding = '2px 8px';
+    x.onclick = () => { state.files.splice(i, 1); renderPicked(); };
+    li.append(n, x); ul.append(li);
+  });
+}
+
+// ---------- upload ----------
+async function freePath(path) {
+  try {
+    await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(state.branch)}`);
+    const dot = path.lastIndexOf('.'); const slash = path.lastIndexOf('/');
+    return dot > slash ? `${path.slice(0, dot)}-${stamp()}${path.slice(dot)}` : `${path}-${stamp()}`;
+  } catch (e) { if (e.status === 404) return path; throw e; }
+}
+async function put(path, b64, what) {
+  const final = await freePath(path);
+  const user = $('user').value.trim();
+  const res = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(final)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ message: `PM reference: ${what} (added by ${user})`, content: b64, branch: state.branch })
+  });
+  return res.content.html_url;
+}
+
+$('send').onclick = async () => {
+  const st = $('sendStatus'); const btn = $('send');
+  const dir = folderPath(); const user = $('user').value.trim();
+  const jobs = [];
+  if (pane === 'pFiles') {
+    if (!state.files.length) return setStatus(st, 'Choose at least one file.', 'err');
+    const big = state.files.find(f => f.size > 50 * 1024 * 1024);
+    if (big) return setStatus(st, `${big.name} is over 50 MB. GitHub cannot take it this way.`, 'err');
+    for (const f of state.files) jobs.push({ what: f.name, path: `${dir}/${cleanPart(f.name) || 'file'}`, b64: () => fileToB64(f) });
+  } else if (pane === 'pText') {
+    const title = $('noteTitle').value.trim(), body = $('noteBody').value.trim();
+    if (!title || !body) return setStatus(st, 'Add a title and the note.', 'err');
+    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n${body}\n`;
+    jobs.push({ what: title, path: `${dir}/${today()}-${slug(title)}.md`, b64: async () => textToB64(md) });
+  } else {
+    const url = $('linkUrl').value.trim(), title = $('linkTitle').value.trim() || url, note = $('linkNote').value.trim();
+    if (!/^https?:\/\//i.test(url)) return setStatus(st, 'Add a link starting with http:// or https://', 'err');
+    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n**Link:** <${url}>\n${note ? `\n${note}\n` : ''}`;
+    jobs.push({ what: `link ${title}`, path: `${dir}/${today()}-link-${slug(title)}.md`, b64: async () => textToB64(md) });
+  }
+  btn.disabled = true;
+  const done = [], failed = [];
+  for (const [i, j] of jobs.entries()) {
+    setStatus(st, `Adding ${i + 1} of ${jobs.length}: ${j.what}…`);
+    try { done.push(await put(j.path, await j.b64(), j.what)); }
+    catch (e) { failed.push(`${j.what}: ${friendly(e)}`); }
+  }
+  btn.disabled = false;
+  if (failed.length) setStatus(st, `Added ${done.length} of ${jobs.length}.\n` + failed.join('\n'), 'err');
+  else {
+    setStatus(st, `Added ${done.length} to ${dir} ✓`, 'ok');
+    if (pane === 'pFiles') { state.files = []; renderPicked(); }
+    if (pane === 'pText') { $('noteTitle').value = ''; $('noteBody').value = ''; }
+    if (pane === 'pLink') { $('linkUrl').value = ''; $('linkTitle').value = ''; $('linkNote').value = ''; }
+  }
+  refreshList();
+};
+</script>
+</body>
+</html>
