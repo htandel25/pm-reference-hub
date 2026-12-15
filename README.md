@@ -79,7 +79,7 @@ claude plugin marketplace update pm-reference-hub
 claude plugin install pm-hub@pm-reference-hub
 ```
 
-(Until PM Hub is on `main`, the first line is `claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app"`. Inside Claude the same lines work with `/plugin` in place of `claude plugin`.)
+(Inside Claude the same lines work with `/plugin` in place of `claude plugin`. To try an unmerged branch, add the marketplace with `claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#<branch>"`.)
 
 Then, in a new Claude Code chat:
 

@@ -16,7 +16,6 @@ Install and open PM Hub for me. Go step by step, tell me in one short line what 
      irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
    - macOS: run this in a shell:
      curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
-   If that address gives "404 Not Found", PM Hub isn't on main yet: use the same line with main replaced by refs/heads/htandel25/pm-chat-app.
    Read the installer's output. If it ends with "PM Hub couldn't be installed", fix the cause it names (for example, install the missing tool yourself with winget on Windows or Homebrew on macOS) and run the same line again. A line saying I'm not signed in to Claude is only a warning.
 
 3. Claude: run `claude auth status`. PM Hub uses my Claude subscription through the same sign-in as Claude Code. If I'm not signed in, tell me to type /login here and finish signing in, then continue. (PM Hub also has its own "Sign in to Claude" button.)
@@ -25,7 +24,7 @@ Install and open PM Hub for me. Go step by step, tell me in one short line what 
      claude plugin marketplace add htandel25/pm-reference-hub
      claude plugin marketplace update pm-reference-hub
      claude plugin install pm-hub@pm-reference-hub
-   If the first line says the marketplace file isn't found, PM Hub isn't on main yet: use claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app" instead. Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
+   Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
 
 5. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with "pm-hub". If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe "%LOCALAPPDATA%\PMHub\PM Hub.vbs"; macOS: open "$HOME/Applications/PM Hub.app"), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
 
@@ -47,5 +46,3 @@ Install and open PM Hub for me. Go step by step, tell me in one short line what 
 | Chats and settings | `%APPDATA%\pm-hub` (kept on update and uninstall) | `~/Library/Application Support/pm-hub` |
 | PM Hub in Claude Code | The `pm-hub` plugin from the `pm-reference-hub` marketplace (this repo), for the user. Its commands work in any new Claude Code chat. | Same |
 | Uninstall | `powershell -File "%LOCALAPPDATA%\PMHub\uninstall.ps1"`, and `claude plugin uninstall pm-hub@pm-reference-hub` for the commands | `bash ~/Library/Application\ Support/PMHub/uninstall.sh`, and the same `claude plugin uninstall` line |
-
-Until PM Hub is merged into `main`, replace `main` in the install lines with `refs/heads/htandel25/pm-chat-app`, and add the marketplace with `claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app"`.

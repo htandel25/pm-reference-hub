@@ -40,7 +40,6 @@ describe('PM install prompt', () => {
       'claude plugin marketplace add htandel25/pm-reference-hub',
       `claude plugin marketplace update ${market.name}`,
       `claude plugin install ${id}`,
-      'claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app"',
     ]) {
       expect(doc).toContain(line);
     }

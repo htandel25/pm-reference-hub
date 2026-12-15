@@ -198,7 +198,6 @@
           <div class="copybox"><pre id="line-mac">curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash</pre><button class="copy" data-copy="line-mac" type="button">Copy</button></div>
         </div>
         <p class="muted">If Claude Code is on your computer, the installer also adds PM Hub's commands to it (<code>/pm-connect</code>, <code>/pm-status</code>, <code>/pm-push</code>).</p>
-        <p class="muted">Until PM Hub is on <code>main</code>, use <code>refs/heads/htandel25/pm-chat-app</code> in place of <code>main</code> in this line.</p>
       </div>
       <div class="quick-pane" id="qp-claude" role="tabpanel" aria-labelledby="qt-claude" hidden>
         <p>Already use Claude Code (the <b>Code</b> tab in the Claude desktop app, or the <code>claude</code> command)? Paste this prompt into it. It runs the right install line for your computer, fixes anything that goes wrong, checks your Claude sign-in, opens PM Hub, and adds PM Hub to Claude Code itself, so you can file references from either place.</p>
@@ -211,7 +210,6 @@
      irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
    - macOS: run this in a shell:
      curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
-   If that address gives &quot;404 Not Found&quot;, PM Hub isn't on main yet: use the same line with main replaced by refs/heads/htandel25/pm-chat-app.
    Read the installer's output. If it ends with &quot;PM Hub couldn't be installed&quot;, fix the cause it names (for example, install the missing tool yourself with winget on Windows or Homebrew on macOS) and run the same line again. A line saying I'm not signed in to Claude is only a warning.
 
 3. Claude: run `claude auth status`. PM Hub uses my Claude subscription through the same sign-in as Claude Code. If I'm not signed in, tell me to type /login here and finish signing in, then continue. (PM Hub also has its own &quot;Sign in to Claude&quot; button.)
@@ -220,7 +218,7 @@
      claude plugin marketplace add htandel25/pm-reference-hub
      claude plugin marketplace update pm-reference-hub
      claude plugin install pm-hub@pm-reference-hub
-   If the first line says the marketplace file isn't found, PM Hub isn't on main yet: use claude plugin marketplace add &quot;https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app&quot; instead. Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
+   Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
 
 5. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with &quot;pm-hub&quot;. If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe &quot;%LOCALAPPDATA%\PMHub\PM Hub.vbs&quot;; macOS: open &quot;$HOME/Applications/PM Hub.app&quot;), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
 

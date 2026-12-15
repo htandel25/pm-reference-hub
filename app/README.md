@@ -29,8 +29,6 @@ irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps
 curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
 ```
 
-Until PM Hub is merged into `main`, replace `main` in these lines with `refs/heads/htandel25/pm-chat-app`.
-
 The installer:
 
 - installs whatever is missing: Node.js, and Git with Git Credential Manager (for the GitHub sign-in)
