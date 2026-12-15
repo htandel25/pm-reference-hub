@@ -24,6 +24,7 @@ Install and open PM Hub for me. Go step by step, tell me in one short line what 
      claude plugin marketplace add htandel25/pm-reference-hub
      claude plugin marketplace update pm-reference-hub
      claude plugin install pm-hub@pm-reference-hub
+     claude plugin update pm-hub@pm-reference-hub
    Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
 
 5. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with "pm-hub". If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe "%LOCALAPPDATA%\PMHub\PM Hub.vbs"; macOS: open "$HOME/Applications/PM Hub.app"), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.

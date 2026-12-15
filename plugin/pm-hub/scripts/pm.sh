@@ -397,7 +397,7 @@ cmd_status() {
   fi
   if [ "${_behind:-0}" -gt 0 ] 2>/dev/null; then
     say ""
-    say "$_behind new change(s) on GitHub that aren't on this computer yet; /pm-push brings them in."
+    say "$_behind new change(s) on GitHub that aren't on this computer yet. They come in by themselves the next time you /pm-push something; you don't need to do anything now."
   fi
   if [ "${_other:-0}" -gt 0 ] 2>/dev/null; then
     say ""

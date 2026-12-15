@@ -139,7 +139,7 @@ if have claude; then
   if [ "$REF" = main ]; then MARKET="$REPO"; else MARKET="https://github.com/$REPO.git#$REF"; fi
   claude plugin marketplace add "$MARKET" >/dev/null 2>&1
   claude plugin marketplace update pm-reference-hub >/dev/null 2>&1
-  if claude plugin install pm-hub@pm-reference-hub >/dev/null 2>&1; then ok "Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)"
+  if claude plugin install pm-hub@pm-reference-hub >/dev/null 2>&1 && { claude plugin update pm-hub@pm-reference-hub >/dev/null 2>&1; true; }; then ok "Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)"
   else say "Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them."; fi
 fi
 

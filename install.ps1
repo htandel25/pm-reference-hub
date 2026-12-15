@@ -235,6 +235,7 @@
         & claude plugin marketplace update pm-reference-hub 2>&1 | Out-Null
         & claude plugin install pm-hub@pm-reference-hub 2>&1 | Out-Null
         $added = ($LASTEXITCODE -eq 0)
+        & claude plugin update pm-hub@pm-reference-hub 2>&1 | Out-Null
       } catch { $added = $false } finally { $ErrorActionPreference = 'Stop' }
       if ($added) { Ok 'Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)' }
       else { Say 'Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them.' }

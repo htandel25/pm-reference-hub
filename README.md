@@ -77,6 +77,7 @@ What the prompt and the installers run (safe to repeat):
 claude plugin marketplace add htandel25/pm-reference-hub
 claude plugin marketplace update pm-reference-hub
 claude plugin install pm-hub@pm-reference-hub
+claude plugin update pm-hub@pm-reference-hub
 ```
 
 (Inside Claude the same lines work with `/plugin` in place of `claude plugin`. To try an unmerged branch, add the marketplace with `claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#<branch>"`.)

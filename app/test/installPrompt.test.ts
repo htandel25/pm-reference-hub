@@ -40,6 +40,7 @@ describe('PM install prompt', () => {
       'claude plugin marketplace add htandel25/pm-reference-hub',
       `claude plugin marketplace update ${market.name}`,
       `claude plugin install ${id}`,
+      `claude plugin update ${id}`,
     ]) {
       expect(doc).toContain(line);
     }
