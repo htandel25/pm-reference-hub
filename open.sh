@@ -8,8 +8,9 @@
 # files), so even a repo of several GB takes seconds to minutes, or reuses the copy already on this
 # computer (the PM Hub app's copies in ~/Library/Application Support/pm-hub/projects included). Then
 # it starts Claude Code in that folder. When the project has PM Hub switched on (its
-# .claude/settings.json, see project-template/ in this repo), Claude Code offers the PM Hub plugin
-# and /pm-status, filing and /pm-push work straight away, without /pm-connect.
+# .claude/settings.json, see project-template/ in this repo), Claude Code adds the PM Hub plugin by
+# itself once you trust the folder, and /pm-status, filing and /pm-push work straight away, without
+# /pm-connect. For a project without that file, it adds the plugin to Claude Code for you.
 #
 # GitHub sign-in goes through Git Credential Manager: the first time, GitHub opens in your browser.
 # It installs Claude Code for your user if it's missing. No Node.js. Run the same line again any
@@ -96,10 +97,21 @@ DIR=$(cat "$FOUND"); rm -f "$FOUND"
 ok "Your copy: $DIR"
 [ "${PMHUB_NO_CLAUDE:-}" = 1 ] && { echo; exit 0; }
 
+# A project without PM Hub in its settings: add the plugin to Claude Code (safe to repeat).
+if ! grep -q '"pm-hub@pm-reference-hub"[[:space:]]*:[[:space:]]*true' "$DIR/.claude/settings.json" 2>/dev/null; then
+  step "Adding PM Hub to Claude Code"
+  claude plugin marketplace add "$HUB" >/dev/null 2>&1
+  claude plugin marketplace update pm-reference-hub >/dev/null 2>&1
+  if claude plugin install pm-hub@pm-reference-hub >/dev/null 2>&1; then
+    claude plugin update pm-hub@pm-reference-hub >/dev/null 2>&1
+    ok 'PM Hub is in Claude Code (/pm-status, /pm-push, "file this")'
+  else say "Claude Code could not add PM Hub just now. Run PM Hub's setup, then paste this line again."; fi
+fi
+
 # --- Open Claude Code there ---
 step "Opening Claude Code"
 say "The first time, Claude Code asks whether you trust this folder: choose Yes."
-say "If it then offers the PM Hub plugin, choose to install it."
+say "PM Hub then comes by itself. If /pm-status says unknown command, type /reload-plugins."
 say 'Then type /pm-status, or drop in a file and say "file this". /pm-push saves to GitHub.'
 say "Prefer the Claude desktop app? Open its Code tab and choose this folder: $DIR"
 echo

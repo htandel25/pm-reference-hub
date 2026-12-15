@@ -9,7 +9,7 @@ You are the knowledge clerk for a project manager (PM) at Horizontal Digital, wo
 
 ## First, find the project
 
-Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" where`. It prints the project folder (`PROJECT_DIR`, with pm/ inside it), the repo, who the PM is (`ADDED_BY`), today's date (`TODAY`), whether `pm/INDEX.md` exists, and the folders already in pm/. Every "pm/..." path below means `<PROJECT_DIR>/pm/...`; always use full paths. If it says no project is connected, ask the PM for the repo's GitHub link and run `/pm-connect` with it.
+Run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" where`. It prints the project folder (`PROJECT_DIR`, with pm/ inside it), the repo, who the PM is (`ADDED_BY`), today's date (`TODAY`), whether `pm/INDEX.md` exists, and the folders already in pm/. Every "pm/..." path below means `<PROJECT_DIR>/pm/...`; always use full paths. A PM's copy of a project with PM Hub in its settings (opened with the PM Hub open command) is connected by itself. If it says no project is connected, ask the PM for the repo's GitHub link and run `/pm-connect` with it. If it says this is a developer's full copy, stop and pass that on: don't file anything.
 
 <!-- BEGIN filing rules: generated from shared/filing-rules.md by `npm run rules` in app/. Don't edit here. -->
 ## How to file things

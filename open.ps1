@@ -7,8 +7,9 @@
 # files), so even a repo of several GB takes seconds to minutes, or reuses the copy already on this
 # computer (the PM Hub app's copies in %APPDATA%\pm-hub\projects included). Then it starts Claude Code
 # in that folder. When the project has PM Hub switched on (its .claude/settings.json, see
-# project-template/ in this repo), Claude Code offers the PM Hub plugin and /pm-status, filing and
-# /pm-push work straight away, without /pm-connect.
+# project-template/ in this repo), Claude Code adds the PM Hub plugin by itself once you trust the
+# folder, and /pm-status, filing and /pm-push work straight away, without /pm-connect. For a project
+# without that file, it adds the plugin to Claude Code for you (as PM Hub's setup does).
 #
 # GitHub sign-in goes through Git Credential Manager (it comes with Git): the first time, GitHub opens
 # in your browser. It installs Git and Claude Code for your user if they're missing. No Node.js.
@@ -112,10 +113,26 @@
 
     if ($env:PMHUB_NO_CLAUDE -eq '1') { Write-Host ''; return }
 
+    # A project without PM Hub in its settings: add the plugin to Claude Code (safe to repeat).
+    $settings = Join-Path $dir '.claude\settings.json'
+    $switchedOn = (Test-Path $settings) -and ((Get-Content -Raw $settings) -match '"pm-hub@pm-reference-hub"\s*:\s*true')
+    if (-not $switchedOn) {
+      Step 'Adding PM Hub to Claude Code'
+      $ErrorActionPreference = 'Continue'
+      & $claude plugin marketplace add $Hub 2>&1 | Out-Null
+      & $claude plugin marketplace update pm-reference-hub 2>&1 | Out-Null
+      & $claude plugin install pm-hub@pm-reference-hub 2>&1 | Out-Null
+      $added = ($LASTEXITCODE -eq 0)
+      & $claude plugin update pm-hub@pm-reference-hub 2>&1 | Out-Null
+      $ErrorActionPreference = 'Stop'
+      if ($added) { Ok 'PM Hub is in Claude Code (/pm-status, /pm-push, "file this")' }
+      else { Say 'Claude Code could not add PM Hub just now. Run PM Hub''s setup, then paste this line again.' }
+    }
+
     # --- Open Claude Code there ---
     Step 'Opening Claude Code'
     Say 'The first time, Claude Code asks whether you trust this folder: choose Yes.'
-    Say 'If it then offers the PM Hub plugin, choose to install it.'
+    Say 'PM Hub then comes by itself. If /pm-status says unknown command, type /reload-plugins.'
     Say 'Then type /pm-status, or drop in a file and say "file this". /pm-push saves to GitHub.'
     Say "Prefer the Claude desktop app? Open its Code tab and choose this folder: $dir"
     Write-Host ''
