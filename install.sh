@@ -48,9 +48,18 @@ node_ok() {
 }
 brew_ok() { [ "$PORTABLE" != "1" ] && have brew; }
 download() { say "Downloading $(basename "$1")..."; curl -fsSL --retry 3 -o "$2" "$1" || fail "Couldn't download $1. Check your internet connection."; }
+# A release download link: from GitHub's API, or, when the API refuses (it allows 60 calls an hour
+# per network, which shared office connections and CI runners run out of), from the release page.
 latest_asset() {
-  curl -fsSL -H 'User-Agent: pm-hub-installer' "https://api.github.com/repos/$1/releases/latest" |
-    grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/' | grep -E "$2" | head -n 1
+  local url tag
+  url="$(curl -fsSL -H 'User-Agent: pm-hub-installer' "https://api.github.com/repos/$1/releases/latest" 2>/dev/null |
+    grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/' | grep -E "$2" | head -n 1)"
+  if [ -z "$url" ]; then
+    tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" 2>/dev/null | sed 's#.*/tag/##')"
+    [ -n "$tag" ] && url="$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag" 2>/dev/null |
+      grep -o 'href="/[^"]*/releases/download/[^"]*"' | sed 's#href="#https://github.com#; s#"$##' | grep -E "$2" | head -n 1)"
+  fi
+  printf '%s\n' "$url"
 }
 
 printf '\nPM Hub installer\n'

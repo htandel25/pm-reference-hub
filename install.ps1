@@ -70,11 +70,24 @@
     return $true
   }
 
+  # A release download link: from GitHub's API, or, when the API refuses (it allows 60 calls an hour
+  # per network, which shared office connections run out of), from the release page.
   function Latest-Asset($repo, $pattern) {
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $UserAgent
-    $asset = $rel.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
-    if (-not $asset) { Fail "Couldn't find a download for $repo matching $pattern." }
-    return $asset.browser_download_url
+    try {
+      $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $UserAgent
+      $asset = $rel.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
+      if ($asset) { return $asset.browser_download_url }
+    } catch { }
+    try {
+      $r = Invoke-WebRequest -Uri "https://github.com/$repo/releases/latest" -UseBasicParsing -MaximumRedirection 5 -Headers $UserAgent
+      $tag = ($r.BaseResponse.ResponseUri.AbsoluteUri -replace '.*/tag/', '')
+      $page = (Invoke-WebRequest -Uri "https://github.com/$repo/releases/expanded_assets/$tag" -UseBasicParsing -Headers $UserAgent).Content
+      foreach ($m in [regex]::Matches($page, 'href="(/[^"]*/releases/download/[^"]*)"')) {
+        $link = $m.Groups[1].Value
+        if (($link -split '/')[-1] -match $pattern) { return "https://github.com$link" }
+      }
+    } catch { }
+    Fail "Couldn't find a download for $repo matching $pattern."
   }
 
   function Download($url, $file) {
