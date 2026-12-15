@@ -1,0 +1,10 @@
+{
+  "name": "pm-hub",
+  "displayName": "PM Hub",
+  "version": "0.1.0",
+  "description": "File project references (briefs, SOWs, meeting notes, client emails, screenshots, links) into a GitHub repo's pm/ folder by talking to Claude, then push them. The Claude Code version of the PM Hub app: /pm-connect, /pm-status, /pm-push, and \"file this\".",
+  "author": { "name": "Horizontal Digital" },
+  "homepage": "https://github.com/htandel25/pm-reference-hub",
+  "repository": "https://github.com/htandel25/pm-reference-hub",
+  "keywords": ["pm", "project-management", "references", "github"]
+}

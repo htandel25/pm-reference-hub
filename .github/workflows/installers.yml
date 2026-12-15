@@ -1,0 +1,96 @@
+name: PM Hub installers
+
+# Runs install.ps1 and install.sh on clean Windows and macOS machines, the way a PM would,
+# then checks that PM Hub answers, that the GitHub sign-in helper is there, and that a
+# computer with no Claude sign-in gets the in-app "Sign in to Claude" state.
+
+on:
+  pull_request:
+    paths: ['install.ps1', 'install.sh', 'app/**', '.github/workflows/installers.yml']
+  push:
+    branches: [main]
+    paths: ['install.ps1', 'install.sh', 'app/**', '.github/workflows/installers.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      PMHUB_REF: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (first run)
+        shell: powershell
+        run: |
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 | Out-String
+          Write-Host $out
+          if ($out -match "couldn't be installed") { throw 'Installer failed' }
+      - name: PM Hub answers, GCM is there, Claude is signed out
+        shell: powershell
+        run: |
+          $h = Invoke-RestMethod http://127.0.0.1:4823/api/health
+          if ($h.app -ne 'pm-hub') { throw "health: $($h | ConvertTo-Json)" }
+          git credential-manager --version
+          if ($LASTEXITCODE -ne 0) { throw 'Git Credential Manager missing' }
+          $c = Invoke-RestMethod http://127.0.0.1:4823/api/claude/status
+          $c | ConvertTo-Json
+          if (-not $c.signedOut) { throw 'Expected the signed-out Claude state' }
+          foreach ($f in 'PM Hub.vbs', 'uninstall.ps1', 'app\dist\server\main.js') {
+            if (-not (Test-Path (Join-Path "$env:LOCALAPPDATA\PMHub" $f))) { throw "missing $f" }
+          }
+          foreach ($d in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) {
+            if (-not (Test-Path (Join-Path $d 'PM Hub.lnk'))) { throw "missing shortcut in $d" }
+          }
+      - name: Install again (updates in place while PM Hub is running)
+        shell: powershell
+        run: |
+          $out = powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 | Out-String
+          Write-Host $out
+          if ($out -match "couldn't be installed") { throw 'Update failed' }
+          if ((Invoke-RestMethod http://127.0.0.1:4823/api/health).app -ne 'pm-hub') { throw 'not running after update' }
+      - name: Uninstall
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\PMHub\uninstall.ps1"
+          if (Test-Path "$env:LOCALAPPDATA\PMHub") { throw 'install folder still there' }
+          if (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'PM Hub.lnk')) { throw 'shortcut still there' }
+
+  macos:
+    runs-on: macos-latest
+    env:
+      PMHUB_REF: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (first run)
+        run: |
+          bash install.sh 2>&1 | tee install.log
+          ! grep -q "couldn't be installed" install.log
+      - name: PM Hub answers, GCM is there, Claude is signed out
+        run: |
+          curl -fsS http://127.0.0.1:4823/api/health | tee /dev/stderr | grep -q '"pm-hub"'
+          ROOT="$HOME/Library/Application Support/PMHub"
+          ls "$ROOT/tools" || true
+          PATH="$(dirname "$(find "$ROOT/tools/gcm" -name git-credential-manager -type f 2>/dev/null | head -n 1)" 2>/dev/null):$PATH" git credential-manager --version
+          curl -fsS http://127.0.0.1:4823/api/claude/status | tee /dev/stderr | grep -q '"signedOut":true'
+          test -x "$HOME/Applications/PM Hub.app/Contents/MacOS/PM Hub"
+          test -f "$HOME/Applications/PM Hub.app/Contents/Resources/icon.icns"
+      - name: The app launcher reopens a stopped PM Hub
+        run: |
+          pkill -f "PMHub/app/dist/server/main.js"
+          sleep 2
+          open "$HOME/Applications/PM Hub.app"
+          for i in $(seq 1 40); do curl -fs http://127.0.0.1:4823/api/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4823/api/health | grep -q '"pm-hub"'
+      - name: Install again (updates in place)
+        run: |
+          bash install.sh 2>&1 | tee install2.log
+          ! grep -q "couldn't be installed" install2.log
+          curl -fsS http://127.0.0.1:4823/api/health | grep -q '"pm-hub"'
+      - name: Uninstall
+        run: |
+          bash "$HOME/Library/Application Support/PMHub/uninstall.sh"
+          test ! -e "$HOME/Library/Application Support/PMHub"
+          test ! -e "$HOME/Applications/PM Hub.app"

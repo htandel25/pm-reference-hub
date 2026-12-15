@@ -59,7 +59,7 @@ Check it: open `https://pm-hub-signin.<your-subdomain>.workers.dev/login` in a b
 
 ### 4. Point the page at the Worker
 
-In `index.html`, near the top of the `<script>`, set the one config value:
+In `upload.html`, near the top of the `<script>`, set the one config value:
 
 ```js
 const SIGNIN_URL = 'https://pm-hub-signin.<your-subdomain>.workers.dev';

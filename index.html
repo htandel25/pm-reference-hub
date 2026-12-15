@@ -5,127 +5,139 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#000000">
-<title>PM Reference Hub</title>
+<title>PM Hub Setup</title>
+<meta name="description" content="Set up PM Hub: one script installs everything it needs and opens it. File briefs, SOWs, meeting notes and links into your project's pm/ folder with Claude.">
+<script>
+  // "Sign in with GitHub" on the upload page returns here (the Worker's PAGE_URL); send it on.
+  (function () {
+    var h = location.hash;
+    if (/[#&](access_token|auth_error)=/.test(h)) location.replace('upload.html' + h);
+  })();
+</script>
 <style>
   /* Horizontal Digital (HZTL) brand tokens. Only approved palette colours are used. */
-  @font-face { font-family: "HZTL Modern Era"; font-weight: 400; font-style: normal;
-    src: local("Modern Era"), local("Modern Era Regular"), local("ModernEra-Regular"); }
-  @font-face { font-family: "HZTL Modern Era"; font-weight: 500; font-style: normal;
-    src: local("Modern Era Medium"), local("ModernEra-Medium"); }
-  @font-face { font-family: "HZTL Modern Era"; font-weight: 700; font-style: normal;
-    src: local("Modern Era Bold"), local("ModernEra-Bold"); }
-  @font-face { font-family: "HZTL Modern Era"; font-weight: 900; font-style: normal;
-    src: local("Modern Era Black"), local("ModernEra-Black"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 400; src: local("Modern Era"), local("Modern Era Regular"), local("ModernEra-Regular"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 700; src: local("Modern Era Bold"), local("ModernEra-Bold"); }
+  @font-face { font-family: "HZTL Modern Era"; font-weight: 900; src: local("Modern Era Black"), local("ModernEra-Black"); }
   :root {
     --hztl-white: #ffffff; --hztl-black: #000000;
     --hztl-200: #f5f5f5; --hztl-300: #cfcdc8; --hztl-400: #787779; --hztl-500: #515152;
     --hztl-600: #2f2d2e; --hztl-700: #1e1e1e;
     --cobalt: #182fff; --petal: #ff9ae9; --fireburst: #ff5722;
-
-    --bg: var(--hztl-200); --card: var(--hztl-white); --text: var(--hztl-black); --muted: var(--hztl-500);
-    --line: var(--hztl-300); --field: var(--hztl-white); --field-line: var(--hztl-400);
-    --accent: var(--cobalt); --accent-ink: var(--hztl-white); --link: var(--cobalt);
-    --ok: var(--cobalt); --err: var(--fireburst); --drop: var(--hztl-200);
-    --head-bg: var(--hztl-black); --head-ink: var(--hztl-white);
+    --bg: var(--hztl-white); --soft: var(--hztl-200); --card: var(--hztl-white); --text: var(--hztl-black);
+    --muted: var(--hztl-500); --line: var(--hztl-300); --link: var(--cobalt); --accent: var(--cobalt);
+    --btn-bg: var(--hztl-black); --btn-ink: var(--hztl-white);
+    --code-bg: var(--hztl-700); --code-ink: var(--hztl-white);
     --font: "HZTL Modern Era", "Modern Era", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", Menlo, monospace;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: var(--hztl-black); --card: var(--hztl-700); --text: var(--hztl-white); --muted: var(--hztl-300);
-      --line: var(--hztl-600); --field: var(--hztl-black); --field-line: var(--hztl-500);
-      --link: var(--petal); --ok: var(--petal); --drop: var(--hztl-600);
-      --head-bg: var(--hztl-black); --head-ink: var(--hztl-white); color-scheme: dark; }
+    :root { --bg: var(--hztl-black); --soft: var(--hztl-700); --card: var(--hztl-700); --text: var(--hztl-white);
+      --muted: var(--hztl-300); --line: var(--hztl-600); --link: var(--petal);
+      --btn-bg: var(--hztl-white); --btn-ink: var(--hztl-black); --code-bg: var(--hztl-600); color-scheme: dark; }
   }
-  @media (prefers-color-scheme: dark) { .brand { border-bottom: 1px solid var(--line); } }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text);
-    font: 400 16px/24px var(--font); overflow-x: hidden; }
-
-  /* Header: black structural band with the primary Horizontal logo (vector copied from the brand guidelines). */
-  .brand { background: var(--head-bg); color: var(--head-ink); position: relative; overflow: hidden; }
-  .brand-in { max-width: 792px; margin: 0 auto; padding: 24px 16px; display: flex; align-items: center; min-height: 112px; }
-  .logo { display: block; height: 48px; width: auto; flex: none; }
-  /* Lively Lines: quarter-circle arc + bar, used once as a header accent. */
-  .arc { position: absolute; right: 0; bottom: 0; width: 112px; height: 112px;
-    border-top-left-radius: 112px; background: var(--cobalt); pointer-events: none; }
-  .arc::before { content: ""; position: absolute; right: 112px; bottom: 0; width: 56px; height: 8px; background: var(--cobalt); }
-
-  main { max-width: 792px; margin: 0 auto; padding: 40px 16px 64px; }
-  h1 { font-weight: 900; font-size: 40px; line-height: 1.125; letter-spacing: -0.03em; margin: 0 0 8px; }
-  h2 { font-weight: 900; font-size: 18px; line-height: 24px; letter-spacing: -0.01em; margin: 0 0 16px; }
-  .sub { color: var(--muted); margin: 0 0 32px; max-width: 60ch; }
-  code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.875em;
-    background: var(--drop); padding: 0 4px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 0; padding: 24px; margin-bottom: 16px; }
-  label { display: block; font-weight: 700; font-size: 14px; line-height: 16px; margin: 16px 0 8px; }
-  label:first-of-type { margin-top: 0; }
-  .row label { margin-top: 16px; }
-  .hint { font-weight: 400; color: var(--muted); }
-  input[type=text], input[type=password], input[type=url], textarea {
-    width: 100%; min-height: 48px; padding: 12px; border: 1px solid var(--field-line); border-radius: 0;
-    background: var(--field); color: var(--text); font: inherit; }
-  input::placeholder, textarea::placeholder { color: var(--hztl-400); opacity: 1; }
-  input:hover, textarea:hover { border-color: var(--text); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  input:focus-visible, textarea:focus-visible { outline-offset: 0; border-color: var(--accent); }
-  textarea { min-height: 144px; resize: vertical; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .row > div { min-width: 0; }
-  @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0; } }
-  button { border: 2px solid var(--accent); border-radius: 0; padding: 10px 22px; min-height: 48px;
-    font: inherit; font-weight: 700; letter-spacing: 0.01em;
-    background: var(--accent); color: var(--accent-ink); cursor: pointer; }
-  button:hover:not(:disabled) { background: var(--hztl-black); border-color: var(--hztl-black); }
-  @media (prefers-color-scheme: dark) {
-    button:hover:not(:disabled) { background: var(--hztl-white); border-color: var(--hztl-white); color: var(--hztl-black); }
-  }
-  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--field-line); min-height: 0; font-weight: 500; }
-  button.ghost:hover:not(:disabled) { background: transparent; color: var(--text); border-color: var(--text); }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  .actions { display: flex; gap: 16px; align-items: center; margin-top: 24px; flex-wrap: wrap; }
-  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; font-size: 16px; margin-top: 16px; }
-  .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
-  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--line); margin-bottom: 24px; flex-wrap: wrap; }
-  .tab { background: none; color: var(--muted); border: 0; border-radius: 0; padding: 8px 16px; min-height: 48px;
-    border-bottom: 4px solid transparent; margin-bottom: -1px; font-weight: 700; white-space: nowrap; }
-  .tab:hover:not(:disabled) { background: none; color: var(--text); border-color: transparent; border-bottom-color: var(--line); }
-  .tab.on, .tab.on:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--accent); }
-  @media (prefers-color-scheme: dark) { .tab:hover:not(:disabled) { background: none; color: var(--text); } }
-  .pane { display: none; } .pane.on { display: block; }
-  .drop { border: 2px dashed var(--field-line); border-radius: 0; padding: 32px 16px; text-align: center;
-    color: var(--text); font-weight: 700; cursor: pointer; }
-  .drop .hint { display: inline-block; margin-top: 8px; }
-  .drop:hover { border-color: var(--text); }
-  .drop.over { background: var(--drop); border-color: var(--accent); border-style: solid; }
-  ul.files { list-style: none; padding: 0; margin: 16px 0 0; }
-  ul.files li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0;
-    border-bottom: 1px solid var(--line); font-size: 14px; word-break: break-all; }
-  .status { font-size: 14px; line-height: 20px; min-height: 1.5em; white-space: pre-wrap; flex: 1 1 200px; min-width: 0; }
-  .status.ok, .status.err { padding-left: 12px; border-left: 4px solid; font-weight: 500; color: var(--text); }
-  .status.ok { border-left-color: var(--ok); } .status.err { border-left-color: var(--err); }
-  .ok { color: var(--ok); } .err { color: var(--err); }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/24px var(--font); overflow-x: hidden; }
   a { color: var(--link); text-underline-offset: 2px; }
   a:hover { color: var(--text); }
-  .locked { opacity: .45; pointer-events: none; }
-  .signin { margin: 0 0 24px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-  .signin-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .who { font-size: 16px; overflow-wrap: anywhere; }
-  .note { margin: 8px 0 0; font-size: 14px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  .tokenbox { margin-top: 16px; }
-  .tokenbox summary { cursor: pointer; color: var(--link); font-weight: 700; font-size: 14px; line-height: 24px;
-    text-decoration: underline; text-underline-offset: 2px; width: max-content; max-width: 100%; }
-  .tokenbox summary:hover { color: var(--text); }
-  .tokenbox label { margin-top: 16px; }
+  code { font-family: var(--mono); font-size: 0.9em; overflow-wrap: anywhere; }
+
+  .brand { background: var(--hztl-black); color: var(--hztl-white); position: relative; overflow: hidden; }
+  .brand-in { max-width: 984px; margin: 0 auto; padding: 24px 16px; display: flex; align-items: center; min-height: 112px; gap: 16px; }
+  .logo { display: block; height: 48px; width: auto; flex: none; }
+  .product { font-weight: 900; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .product::before { content: ""; width: 24px; height: 4px; background: var(--cobalt); display: inline-block; }
+  .arc { position: absolute; right: 0; bottom: 0; width: 112px; height: 112px; border-top-left-radius: 112px; background: var(--cobalt); pointer-events: none; }
+  .arc::before { content: ""; position: absolute; right: 112px; bottom: 0; width: 56px; height: 8px; background: var(--cobalt); }
+
+  main { max-width: 984px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-weight: 900; font-size: 48px; line-height: 1.125; letter-spacing: -0.03em; margin: 0 0 16px; }
+  h2 { font-weight: 900; font-size: 28px; line-height: 32px; letter-spacing: -0.02em; margin: 0 0 16px; }
+  h3 { font-weight: 900; font-size: 18px; line-height: 24px; margin: 0; }
+  .lead { font-size: 20px; line-height: 32px; color: var(--muted); margin: 0 0 24px; max-width: 62ch; }
+  section { margin: 0 0 64px; }
+  p { margin: 0 0 16px; }
+  .muted { color: var(--muted); }
+  kbd { font-family: var(--mono); font-size: 14px; border: 1px solid var(--line); padding: 0 4px; background: var(--soft); white-space: nowrap; }
+
+  /* setup hero */
+  .eyebrow { font-weight: 900; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; }
+  .badges li { border: 1px solid var(--line); padding: 4px 12px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .badges li::before { content: ""; width: 8px; height: 8px; background: var(--cobalt); }
+  .badges li:nth-child(2)::before { background: var(--petal); }
+  .badges li:nth-child(3)::before { background: var(--fireburst); }
+
+  .os { display: inline-flex; border: 1px solid var(--line); margin: 0 0 16px; }
+  .os button { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; min-height: 40px; padding: 0 16px; cursor: pointer; }
+  .os button[aria-pressed="true"] { background: var(--btn-bg); color: var(--btn-ink); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 32px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 24px; font: inherit; font-weight: 700;
+    border: 1px solid var(--btn-bg); background: var(--btn-bg); color: var(--btn-ink); cursor: pointer; text-decoration: none; }
+  .btn:hover { background: var(--cobalt); border-color: var(--cobalt); color: var(--hztl-white); }
+  .btn.secondary { background: transparent; color: var(--text); border-color: var(--line); }
+  .btn.secondary:hover { border-color: var(--text); color: var(--text); background: transparent; }
+  .btn svg { width: 20px; height: 20px; flex: none; }
+  .link-btn { background: none; border: 0; padding: 8px 0; font: inherit; font-weight: 700; color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(208px, 1fr)); gap: 16px; margin: 0 0 32px; }
+  .tool { background: var(--card); border: 1px solid var(--line); padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+  .tool .kind { font-size: 12px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .tool .kind::before { content: ""; width: 24px; height: 4px; background: var(--cobalt); }
+  .tool:nth-child(2) .kind::before { background: var(--petal); }
+  .tool:nth-child(3) .kind::before { background: var(--fireburst); }
+  .tool:nth-child(4) .kind::before { background: var(--text); }
+  .tool p { margin: 0; color: var(--muted); }
+
+  .quick { border: 1px solid var(--line); background: var(--soft); }
+  .quick-tabs { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .quick-tabs button { background: none; border: 0; border-bottom: 4px solid transparent; margin-bottom: -1px; color: var(--muted); font: inherit; font-weight: 700;
+    min-height: 48px; padding: 0 16px; cursor: pointer; }
+  .quick-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--cobalt); }
+  .quick-pane { padding: 16px; }
+  .quick-pane > p { margin: 0 0 8px; }
+  .plugin-steps { margin: 8px 0; padding-left: 24px; }
+  .plugin-steps li { margin: 0 0 8px; }
+
+  .copybox { display: flex; align-items: stretch; background: var(--code-bg); color: var(--code-ink); margin: 8px 0 8px; border-left: 4px solid var(--cobalt); }
+  .copybox pre { margin: 0; padding: 16px; flex: 1; min-width: 0; overflow-x: auto; font: 14px/24px var(--mono); white-space: pre; }
+  .copybox.wrap pre { white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
+  .copy { flex: none; align-self: flex-start; margin: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--hztl-400); background: transparent;
+    color: var(--hztl-white); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .copy:hover { border-color: var(--hztl-white); }
+  .copy.done { border-color: var(--cobalt); background: var(--cobalt); }
+
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps > li { counter-increment: s; position: relative; padding: 0 0 24px 56px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 40px; height: 40px; background: var(--btn-bg);
+    color: var(--btn-ink); font-weight: 900; display: flex; align-items: center; justify-content: center; }
+  .steps > li > h3 { padding-top: 8px; margin-bottom: 8px; }
+
+  .note { border-left: 4px solid var(--cobalt); background: var(--soft); padding: 16px; margin: 16px 0; }
+  details { border-top: 1px solid var(--line); padding: 16px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 700; min-height: 24px; }
+  details > div { padding-top: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); padding: 24px; }
+  .card h3 { margin-bottom: 8px; }
+  footer { border-top: 1px solid var(--line); padding-top: 24px; color: var(--muted); font-size: 14px; }
+
   @media (max-width: 560px) {
-    .brand-in { min-height: 96px; }
-    .logo { height: 40px; }
-    .arc { width: 80px; height: 80px; border-top-left-radius: 80px; }
-    .arc::before { right: 80px; width: 40px; }
+    .brand-in { min-height: 96px; } .logo { height: 40px; }
+    .arc { width: 80px; height: 80px; border-top-left-radius: 80px; } .arc::before { right: 80px; width: 40px; }
     main { padding-top: 32px; }
-    h1 { font-size: 32px; }
-    .card { padding: 16px; }
+    h1 { font-size: 36px; } h2 { font-size: 24px; } .lead { font-size: 18px; line-height: 28px; }
+    .actions .btn { width: 100%; }
+    .steps > li { padding-left: 48px; } .steps > li::before { width: 32px; height: 32px; }
+    .copybox { flex-direction: column; } .copy { align-self: flex-end; }
+    .copybox pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .quick-tabs button { flex: 1 1 auto; }
   }
 </style>
 </head>
@@ -133,380 +145,267 @@
 <header class="brand">
   <div class="brand-in">
     <svg class="logo" role="img" aria-label="Horizontal" viewBox="0 0 233.95 119.29"><path fill="currentColor" d="M37.76 25.75L37.76 4.29L52.12 4.29L52.12 59.94L37.76 59.94L37.76 37.13L17.03 37.13L17.03 59.94L2.67 59.94L2.67 4.29L17.03 4.29L17.03 25.75L37.76 25.75M103.72 41.03C103.72 53.85 93.16 61.18 81.07 61.18C68.98 61.18 58.42 53.95 58.42 41.03C58.42 28.1 68.98 20.81 81.07 20.81C93.16 20.81 103.72 28.1 103.72 41.03M72.49 41.03C72.49 45.83 75.64 49.5 81.07 49.5C86.5 49.5 89.65 45.8 89.65 41.03C89.65 36.38 86.5 32.45 81.07 32.45C75.64 32.45 72.49 36.38 72.49 41.03M123.05 28.27L123.18 28.27C125.75 23.62 130.13 21.56 135.33 21.56L137.9 21.56L137.9 34.48C136.08 33.44 134.29 33.24 132.24 33.24C124.84 33.24 123.02 38.18 123.02 44.69L123.02 59.97L109.66 59.97L109.66 22.12L123.02 22.12L123.02 28.3L123.05 28.27M158.3 7.52C158.3 11.65 154.92 15.05 150.83 15.05C146.73 15.05 143.35 11.65 143.35 7.52C143.35 3.4 146.73 0 150.83 0C154.92 0 158.3 3.4 158.3 7.52M157.49 59.9L144.13 59.9L144.13 22.05L157.49 22.05L157.49 59.9M233.94 30.69L233.94 41.75L167.04 41.75L167.04 30.69L233.94 30.69M38.11 106.89L38.11 118.04L0 118.04L17.68 91.35L2.34 91.35L2.34 80.19L39.87 80.19L22.29 106.89L38.11 106.89M87.27 99.13C87.27 111.96 76.71 119.29 64.63 119.29C52.54 119.29 41.98 112.06 41.98 99.13C41.98 86.21 52.54 78.91 64.63 78.91C76.71 78.91 87.27 86.21 87.27 99.13M56.05 99.13C56.05 103.94 59.2 107.61 64.63 107.61C70.05 107.61 73.2 103.91 73.2 99.13C73.2 94.36 70.05 90.56 64.63 90.56C59.2 90.56 56.05 94.49 56.05 99.13M106.64 85.03L106.77 85.03C109.86 80.45 113.59 78.91 118.79 78.91C128.9 78.91 132.92 85.33 132.92 94.62L132.92 118.01L119.57 118.01L119.57 99.56C119.57 95.93 120.16 89.58 113.56 89.58C108.13 89.58 106.61 93.64 106.61 98.35L106.61 117.98L93.25 117.98L93.25 80.12L106.61 80.12L106.61 85L106.64 85.03M157.58 118.04L144.26 118.04L144.26 91.24L137.37 91.24L137.37 80.19L144.26 80.19L144.26 68.83L157.58 68.83L157.58 80.19L165.12 80.19L165.12 91.24L157.58 91.24L157.58 118.04M211.72 118.04L198.36 118.04L198.36 113.82L198.2 113.82C195.86 117.58 191.25 119.29 186.83 119.29C175.68 119.29 167.85 109.93 167.85 99.07C167.85 88.21 175.55 78.91 186.7 78.91C191.02 78.91 195.57 80.55 198.36 83.85L198.36 80.16L211.72 80.16L211.72 118.01L211.72 118.04M181.66 99.17C181.66 103.97 184.81 107.64 190.24 107.64C195.67 107.64 198.82 103.94 198.82 99.17C198.82 94.52 195.67 90.59 190.24 90.59C184.81 90.59 181.66 94.52 181.66 99.17M233.95 118.04L220.59 118.04L220.59 56.79L233.95 56.79L233.95 118.04"/></svg>
+    <span class="product">PM Hub</span>
     <span class="arc" aria-hidden="true"></span>
   </div>
 </header>
 <main>
-  <h1>PM Reference Hub</h1>
-  <p class="sub">Add files, notes and links to your project's GitHub repo. Everything lands in its <code>pm</code> folder.</p>
+  <section id="setup" aria-labelledby="setup-h">
+    <p class="eyebrow">PM Hub setup</p>
+    <h1 id="setup-h">Set up PM Hub</h1>
+    <p class="lead">One script installs everything PM Hub needs and opens it. No developer experience needed: run it, sign in, and you're filing briefs, notes and links into your project in about 10 minutes.</p>
+    <ul class="badges" aria-label="At a glance">
+      <li>~10 min setup</li>
+      <li>4 tools included</li>
+      <li>Safe to re-run</li>
+    </ul>
 
-  <section class="card">
-    <h2>1. Connect your project</h2>
-    <div class="signin" id="signinBox">
-      <div class="signin-row">
-        <button id="signin" type="button">Sign in with GitHub</button>
-        <span id="who" class="who" hidden>Signed in as <strong id="whoName"></strong></span>
-        <button id="signout" class="ghost" type="button" hidden>Sign out</button>
-      </div>
-      <p id="signinNote" class="hint note" hidden>Sign-in with GitHub isn't set up on this page yet. Use an access token instead.</p>
+    <div class="os" role="group" aria-label="Your computer">
+      <button type="button" data-os="win" aria-pressed="true">Windows</button>
+      <button type="button" data-os="mac" aria-pressed="false">macOS</button>
     </div>
-    <label for="repo">GitHub repo link</label>
-    <input id="repo" type="url" placeholder="https://github.com/your-org/your-project">
-    <div class="row">
-      <div>
-        <label for="user">Your GitHub username <span class="hint">(filled in when you sign in)</span></label>
-        <input id="user" type="text" placeholder="jane-pm">
+
+    <div class="actions">
+      <button type="button" class="btn" id="dl-win" data-zip="win">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v9.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V4zM5 18h14v2H5z"/></svg>
+        Download for Windows
+      </button>
+      <button type="button" class="btn secondary" id="dl-mac" data-zip="mac">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 4h2v9.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17V4zM5 18h14v2H5z"/></svg>
+        Download for macOS
+      </button>
+      <button type="button" class="link-btn" id="show-instructions" aria-controls="instructions">View instructions</button>
+    </div>
+    <p class="muted" id="dl-status" role="status"></p>
+
+    <div class="tools">
+      <div class="tool"><span class="kind">Version control</span><h3>Git</h3><p>Downloads your project from GitHub and sends what you file back. It includes Git Credential Manager, which signs you in to GitHub in your browser.</p></div>
+      <div class="tool"><span class="kind">Runtime</span><h3>Node.js</h3><p>Runs PM Hub on your computer. Installed just for you, with no admin rights needed.</p></div>
+      <div class="tool"><span class="kind">AI</span><h3>Claude Code</h3><p>The Claude that reads, sorts and summarises your documents, using your own Claude subscription. It comes inside PM Hub: you sign in once from the app.</p></div>
+      <div class="tool"><span class="kind">The app</span><h3>PM Hub</h3><p>The chat where you drop in briefs, SOWs, meeting notes and links. Opens in your browser from a <b>PM Hub</b> shortcut.</p></div>
+    </div>
+
+    <div class="quick">
+      <div class="quick-tabs" role="tablist" aria-label="How to install">
+        <button type="button" role="tab" id="qt-run" aria-controls="qp-run" aria-selected="true">Quick start</button>
+        <button type="button" role="tab" id="qt-claude" aria-controls="qp-claude" aria-selected="false">Or paste this into Claude Code</button>
+        <button type="button" role="tab" id="qt-plugin" aria-controls="qp-plugin" aria-selected="false">Use it inside Claude</button>
       </div>
-      <div>
-        <label for="folder">Folder <span class="hint">(default pm)</span></label>
-        <input id="folder" type="text" value="pm">
+      <div class="quick-pane" id="qp-run" role="tabpanel" aria-labelledby="qt-run">
+        <div data-for="win">
+          <p>Open <b>PowerShell</b> (press <kbd>Start</kbd>, type <b>PowerShell</b>, press <kbd>Enter</kbd>), paste this line and press <kbd>Enter</kbd>:</p>
+          <div class="copybox"><pre id="line-win">irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex</pre><button class="copy" data-copy="line-win" type="button">Copy</button></div>
+        </div>
+        <div data-for="mac" hidden>
+          <p>Open <b>Terminal</b> (press <kbd>⌘ Space</kbd>, type <b>Terminal</b>, press <kbd>Return</kbd>), paste this line and press <kbd>Return</kbd>:</p>
+          <div class="copybox"><pre id="line-mac">curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash</pre><button class="copy" data-copy="line-mac" type="button">Copy</button></div>
+        </div>
+        <p class="muted">Until PM Hub is on <code>main</code>, use <code>refs/heads/htandel25/pm-chat-app</code> in place of <code>main</code> in this line.</p>
+      </div>
+      <div class="quick-pane" id="qp-claude" role="tabpanel" aria-labelledby="qt-claude" hidden>
+        <p>Already use Claude Code? Paste this prompt into it. It runs the right install line for your computer, fixes anything that goes wrong, checks your Claude sign-in, and opens PM Hub.</p>
+        <div class="copybox wrap"><pre id="install-prompt">Install and open PM Hub for me. Go step by step, tell me in one short line what you're doing, and if a step fails, fix it before moving on. Only change things inside the PM Hub folder, apart from installing missing tools and creating the PM Hub shortcut.
+
+1. Work out whether I'm on Windows or macOS.
+
+2. Run the PM Hub installer for my computer. It installs anything missing (Node.js, and Git with Git Credential Manager for the GitHub sign-in) for my user only, downloads PM Hub, builds it, adds a &quot;PM Hub&quot; shortcut and opens it. The first run takes a few minutes: run it in the foreground (not in the background) with the longest timeout you can use, and wait for it to finish. If it's cut off before it finishes, run the same line again: it's safe to re-run.
+   - Windows: run this in PowerShell (not cmd or bash):
+     irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
+   - macOS: run this in a shell:
+     curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
+   If that address gives &quot;404 Not Found&quot;, PM Hub isn't on main yet: use the same line with main replaced by refs/heads/htandel25/pm-chat-app.
+   Read the installer's output. If it ends with &quot;PM Hub couldn't be installed&quot;, fix the cause it names (for example, install the missing tool yourself with winget on Windows or Homebrew on macOS) and run the same line again. A line saying I'm not signed in to Claude is only a warning.
+
+3. Claude: run `claude auth status`. PM Hub uses my Claude subscription through the same sign-in as Claude Code. If I'm not signed in, tell me to type /login here and finish signing in, then continue. (PM Hub also has its own &quot;Sign in to Claude&quot; button.)
+
+4. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with &quot;pm-hub&quot;. If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe &quot;%LOCALAPPDATA%\PMHub\PM Hub.vbs&quot;; macOS: open &quot;$HOME/Applications/PM Hub.app&quot;), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
+
+5. Finish with three short lines: where PM Hub is installed, how to open it next time (the first time I add a project, PM Hub asks me to sign in to GitHub in my browser), and that running this prompt again updates it.</pre><button class="copy" data-copy="install-prompt" type="button">Copy prompt</button></div>
+      </div>
+      <div class="quick-pane" id="qp-plugin" role="tabpanel" aria-labelledby="qt-plugin" hidden>
+        <p>Already use Claude for coding (the <b>Code</b> tab in the Claude desktop app, or the <code>claude</code> command)? Add PM Hub to it and file references without leaving Claude: nothing else to install. Type these two lines into Claude, one at a time:</p>
+        <div class="copybox"><pre id="plugin-lines">/plugin marketplace add htandel25/pm-reference-hub
+/plugin install pm-hub@pm-reference-hub</pre><button class="copy" data-copy="plugin-lines" type="button">Copy</button></div>
+        <ol class="plugin-steps">
+          <li>Start a new chat and type <code>/pm-connect</code> with your project's GitHub link, for example <code>/pm-connect https://github.com/acme/website</code>. Claude downloads just the <code>pm/</code> folder. The first time, GitHub opens in your browser: click <b>Authorize</b>.</li>
+          <li>Drag in a brief, paste meeting notes or a link, and say <b>file this</b>. Claude keeps the original, writes a summary next to it and updates <code>pm/INDEX.md</code>. It can only write inside <code>pm/</code>.</li>
+          <li><code>/pm-status</code> shows what isn't on GitHub yet; <code>/pm-push</code> saves it.</li>
+        </ol>
+        <p class="muted">Needs Git (on Windows, Git for Windows; on a Mac, Apple's command line tools). Until PM Hub is on <code>main</code>, use <code>/plugin marketplace add https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app</code> as the first line.</p>
       </div>
     </div>
-    <details class="tokenbox" id="tokenBox">
-      <summary>Use an access token instead</summary>
-      <label for="token">Access token <span class="hint">· a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for this repo with Contents: Read and write, or a <a href="https://github.com/settings/tokens/new?scopes=repo&amp;description=PM%20Reference%20Hub" target="_blank" rel="noopener">classic token</a> with the <code>repo</code> scope (needed when the repo is on someone else's personal account)</span></label>
-      <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
+
+    <details id="instructions">
+      <summary>Instructions and details</summary>
+      <div>
+        <div data-for="win">
+          <h3>Windows, with the download</h3>
+          <ol class="steps">
+            <li><h3>Unzip it</h3><p>Open your Downloads folder, right-click <b>pm-hub-setup-windows.zip</b> and choose <b>Extract All</b>.</p></li>
+            <li><h3>Run the setup</h3><p>In the new <b>pm-hub-setup</b> folder, double-click <b>Install PM Hub</b>. If Windows says it protected your PC, click <b>More info</b>, then <b>Run anyway</b>: the file is a plain script that runs <code>setup.ps1</code> next to it, and you can open both in Notepad to read them first.</p></li>
+            <li><h3>Wait for "Done"</h3><p>A window shows each step in plain English. The first run takes about 5 to 10 minutes. You don't need admin rights.</p></li>
+          </ol>
+        </div>
+        <div data-for="mac" hidden>
+          <h3>macOS, with the download</h3>
+          <ol class="steps">
+            <li><h3>Unzip it</h3><p>Open your Downloads folder and double-click <b>pm-hub-setup-macos.zip</b> (Safari may have unzipped it already).</p></li>
+            <li><h3>Run the setup</h3><p>In the <b>pm-hub-setup</b> folder, right-click <b>Install PM Hub.command</b> and choose <b>Open</b>, then <b>Open</b> again. macOS asks because the script isn't from the App Store. If it still refuses, open <b>System Settings → Privacy &amp; Security</b> and click <b>Open Anyway</b>.</p></li>
+            <li><h3>Wait for "Done"</h3><p>Terminal shows each step in plain English. If your Mac asks to install the "command line developer tools", click <b>Install</b>: that's how macOS gets Git. The first run takes about 5 to 10 minutes.</p></li>
+          </ol>
+        </div>
+        <h3>What the script does</h3>
+        <ul>
+          <li>Installs whatever is missing: Node.js, and Git with Git Credential Manager. On Windows it uses winget for your user only; on a Mac, Homebrew if you have it and Apple's Command Line Tools. If that isn't possible, it keeps private copies in PM Hub's own folder.</li>
+          <li>Downloads PM Hub to <code>%LOCALAPPDATA%\PMHub</code> (Windows) or <code>~/Library/Application Support/PMHub</code> (Mac) and builds it.</li>
+          <li>Checks your Claude sign-in. If you're not signed in, it only warns you: PM Hub shows a <b>Sign in to Claude</b> button when it opens.</li>
+          <li>Adds a <b>PM Hub</b> shortcut (Start menu and desktop on Windows, Applications on Mac) and opens PM Hub in your browser.</li>
+          <li>Run it again any time to update. Your chats and settings are kept.</li>
+        </ul>
+      </div>
     </details>
-    <label class="check"><input id="remember" type="checkbox"> Remember the token on this computer</label>
-    <div class="actions">
-      <button id="connect">Connect</button>
-      <span id="connStatus" class="status"></span>
+  </section>
+
+  <section id="guide" aria-labelledby="guide-h">
+    <h2 id="guide-h">Your first five minutes</h2>
+    <ol class="steps">
+      <li><h3>Sign in to Claude</h3><p>PM Hub uses your Claude subscription. If you use Claude Code on this computer, you're already signed in. If not, the chat shows a <b>Sign in to Claude</b> button: your browser opens claude.ai, you approve, and PM Hub unlocks itself.</p></li>
+      <li><h3>Sign in to GitHub</h3><p>Click <b>Sign in to GitHub</b>. GitHub opens in your browser: click <b>Authorize</b> and come back. Git Credential Manager keeps the sign-in safe on your computer. You never paste a password or token into PM Hub.</p></li>
+      <li><h3>Add your project</h3><p>Click <b>Add project</b> and paste the GitHub link to your project's repo, for example <code>https://github.com/acme/website</code>. PM Hub downloads just the <code>pm/</code> folder, so even huge repos take seconds.</p></li>
+      <li><h3>Have your first chat</h3><p>Drag in a brief, paste rough meeting notes, or paste a link. Claude keeps the original, writes a summary next to it, sorts it into a folder and updates <code>pm/INDEX.md</code>. You can also ask things like "What did we decide about the footer?"</p></li>
+      <li><h3>Push to GitHub</h3><p>The pill in the top right shows how many changes aren't pushed yet. Click it to review each file, edit the description if you like, then click <b>Push to GitHub</b>. Nothing reaches GitHub until you click.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="what-h">
+    <h2 id="what-h">What PM Hub does</h2>
+    <div class="grid">
+      <div class="card"><h3>Files everything</h3><p class="muted">Briefs, SOWs, emails, screenshots, spreadsheets and links, each with a short summary, in a tidy <code>pm/</code> folder.</p></div>
+      <div class="card"><h3>Answers questions</h3><p class="muted">Ask about decisions, owners and dates. Claude answers from what's filed, with links to the sources.</p></div>
+      <div class="card"><h3>Stays in your control</h3><p class="muted">Claude can only write inside <code>pm/</code>. You review and push every change yourself.</p></div>
     </div>
   </section>
 
-  <section class="card locked" id="addCard">
-    <h2>2. Add a reference</h2>
-    <div class="tabs">
-      <button class="tab on" data-pane="pFiles">Files</button>
-      <button class="tab" data-pane="pText">Text note</button>
-      <button class="tab" data-pane="pLink">Link</button>
-    </div>
-
-    <div class="pane on" id="pFiles">
-      <div class="drop" id="drop">Drop files here or click to choose<br><span class="hint">PDF, Word, images, spreadsheets, anything</span></div>
-      <input id="fileInput" type="file" multiple hidden>
-      <ul class="files" id="picked"></ul>
-    </div>
-
-    <div class="pane" id="pText">
-      <label for="noteTitle">Title</label>
-      <input id="noteTitle" type="text" placeholder="Kick-off meeting notes">
-      <label for="noteBody">Note</label>
-      <textarea id="noteBody" placeholder="Paste or type anything: requirements, meeting notes, client feedback…"></textarea>
-    </div>
-
-    <div class="pane" id="pLink">
-      <label for="linkUrl">Link</label>
-      <input id="linkUrl" type="url" placeholder="https://www.figma.com/…">
-      <label for="linkTitle">Title</label>
-      <input id="linkTitle" type="text" placeholder="Homepage designs">
-      <label for="linkNote">Why it matters <span class="hint">(optional)</span></label>
-      <textarea id="linkNote" style="min-height:80px"></textarea>
-    </div>
-
-    <label for="sub">Subfolder <span class="hint">(optional, e.g. meetings or designs)</span></label>
-    <input id="sub" type="text" placeholder="">
-    <div class="actions">
-      <button id="send">Add to GitHub</button>
-      <span id="sendStatus" class="status"></span>
-    </div>
+  <section aria-labelledby="help-h">
+    <h2 id="help-h">Help</h2>
+    <details><summary>Something went wrong during setup</summary><div><p>The script says what failed in plain English. Fix that, then run it again: it picks up where it left off. If you have Claude Code, paste the prompt above and it will sort the problem out for you.</p></div></details>
+    <details><summary>Where are my files?</summary><div><p>PM Hub's chats and settings: <code>%APPDATA%\pm-hub</code> on Windows, <code>~/Library/Application Support/pm-hub</code> on Mac. Your projects' <code>pm/</code> folders live in its <code>projects</code> folder until you push them to GitHub.</p></div></details>
+    <details><summary>Uninstall</summary><div><p>Windows: run <code>powershell -File "$env:LOCALAPPDATA\PMHub\uninstall.ps1"</code>. Mac: run <code>bash ~/Library/Application\ Support/PMHub/uninstall.sh</code>. Your chats and settings are kept, in case you reinstall.</p></div></details>
+    <details><summary>Just need to add one file to a repo, without installing anything?</summary><div><p>Use the <a href="upload.html">PM Reference Hub upload page</a>. It runs in the browser and commits files straight into a repo's <code>pm/</code> folder.</p></div></details>
   </section>
 
-  <section class="card locked" id="listCard">
-    <h2>What's in the folder</h2>
-    <ul class="files" id="existing"><li class="hint">Connect to see files.</li></ul>
-  </section>
+  <footer>
+    <p>PM Hub is made by Horizontal Digital. <a href="https://github.com/htandel25/pm-reference-hub/tree/main/app#readme">How it works</a> · <a href="https://github.com/htandel25/pm-reference-hub">Source on GitHub</a> · <a href="upload.html">Upload page</a></p>
+  </footer>
 </main>
-
 <script>
-// ---------- config ----------
-// URL of the "Sign in with GitHub" service (the Cloudflare Worker in worker/), with no trailing path,
-// e.g. 'https://pm-hub-signin.your-subdomain.workers.dev'. Leave empty to hide sign-in. See docs/SIGN-IN-SETUP.md.
-const SIGNIN_URL = '';
-
-const $ = id => document.getElementById(id);
-const API = 'https://api.github.com';
-const state = { owner: '', repo: '', branch: '', files: [] };
-
-// ---------- saved settings ----------
-function load(k) { try { return localStorage.getItem('pmhub.' + k) || ''; } catch { return ''; } }
-function save(k, v) { try { v ? localStorage.setItem('pmhub.' + k, v) : localStorage.removeItem('pmhub.' + k); } catch {} }
-$('repo').value = load('repo'); $('user').value = load('user');
-$('folder').value = load('folder') || 'pm'; $('token').value = load('token');
-$('remember').checked = !!load('token');
-function session(k, v) {
-  try { if (v === undefined) return sessionStorage.getItem('pmhub.' + k) || '';
-    v ? sessionStorage.setItem('pmhub.' + k, v) : sessionStorage.removeItem('pmhub.' + k); } catch { return v === undefined ? null : undefined; }
-}
-
-// ---------- helpers ----------
-function setStatus(el, msg, kind) { el.textContent = msg; el.className = 'status ' + (kind || ''); }
-function parseRepo(input) {
-  const s = input.trim().replace(/\.git$/, '').replace(/\/+$/, '');
-  const m = s.match(/github\.com[/:]([^/]+)\/([^/#?]+)/i) || s.match(/^([\w.-]+)\/([\w.-]+)$/);
-  return m ? { owner: m[1], repo: m[2] } : null;
-}
-function cleanPart(s) { return s.trim().replace(/\s+/g, '-').replace(/[^\w.\-]/g, '').replace(/^\.+/, ''); }
-function cleanPath(s) { return s.split('/').map(cleanPart).filter(Boolean).join('/'); }
-function slug(s) { return cleanPart(s.toLowerCase()).slice(0, 60) || 'note'; }
-function today() { return new Date().toISOString().slice(0, 10); }
-function stamp() { return new Date().toISOString().replace(/[-:]/g, '').slice(0, 15); }
-function folderPath() {
-  const base = cleanPath($('folder').value) || 'pm';
-  const sub = cleanPath($('sub').value);
-  return sub ? base + '/' + sub : base;
-}
-function encodePath(p) { return p.split('/').map(encodeURIComponent).join('/'); }
-function textToB64(text) {
-  const bytes = new TextEncoder().encode(text);
-  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-function fileToB64(file) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(String(r.result).split(',')[1] || '');
-    r.onerror = () => rej(r.error); r.readAsDataURL(file);
-  });
-}
-async function gh(path, opts = {}) {
-  const res = await fetch(API + path, { ...opts, headers: {
-    'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
-    'Authorization': 'Bearer ' + $('token').value.trim(), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
-  const data = res.status === 204 ? null : await res.json().catch(() => null);
-  if (!res.ok) { const e = new Error((data && data.message) || res.statusText); e.status = res.status; throw e; }
-  return data;
-}
-function friendly(e) {
-  const msg = e.message || '';
-  if (e.status === 401) return 'GitHub did not accept the token. If you signed in, sign in again. If you pasted a token, check it was copied fully and has not expired.';
-  if (e.status === 403 && /OAuth App access restrictions/i.test(msg)) return 'The organisation that owns this repo has to approve this sign-in app first. Ask an organisation owner, or use an access token instead.';
-  if (e.status === 403 && /SAML/i.test(msg)) return 'This organisation uses single sign-on. Authorise this sign-in (or your token) for the organisation on GitHub, then try again.';
-  if (e.status === 403) return 'This account or token cannot write to this repo. You need write access to the repo, and a token needs Contents: Read and write (fine-grained) or the repo scope (classic).';
-  if (e.status === 404) return "Repo not found, or this account can't see it. Check the link. The repo may be private: if it belongs to someone else's personal account (not an organisation), a fine-grained token can't reach it. Use Sign in with GitHub, or a classic token with the repo scope.";
-  if (e.status === 422) return 'GitHub rejected the file: ' + e.message;
-  return e.message || String(e);
-}
-
-// ---------- connect ----------
-$('connect').onclick = async () => {
-  const st = $('connStatus');
-  const r = parseRepo($('repo').value);
-  if (!r) return setStatus(st, 'Paste a link like https://github.com/org/project', 'err');
-  if (!$('token').value.trim()) {
-    if (!SIGNIN_URL) $('tokenBox').open = true;
-    return setStatus(st, SIGNIN_URL ? 'Sign in with GitHub first, or use an access token instead.' : 'Add an access token (see the link above).', 'err');
-  }
-  setStatus(st, 'Connecting…');
-  if (!$('user').value.trim()) {
-    try { await fillUser(); } catch (e) { return setStatus(st, friendly(e), 'err'); }
-  }
-  if (!$('user').value.trim()) return setStatus(st, 'Add your GitHub username.', 'err');
-  try {
-    const info = await gh(`/repos/${r.owner}/${r.repo}`);
-    if (info.permissions && !info.permissions.push) throw Object.assign(new Error(''), { status: 403 });
-    Object.assign(state, { owner: info.owner.login, repo: info.name, branch: info.default_branch });
-    save('repo', $('repo').value.trim()); save('user', $('user').value.trim()); save('folder', $('folder').value.trim());
-    save('token', $('remember').checked ? $('token').value.trim() : '');
-    setStatus(st, `Connected to ${info.full_name} (branch ${info.default_branch})`, 'ok');
-    $('addCard').classList.remove('locked'); $('listCard').classList.remove('locked');
-    refreshList();
-  } catch (e) { setStatus(st, friendly(e), 'err'); }
-};
-
-async function refreshList() {
-  const ul = $('existing'); const base = cleanPath($('folder').value) || 'pm';
-  ul.innerHTML = '<li class="hint">Loading…</li>';
-  try {
-    const items = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(base)}?ref=${encodeURIComponent(state.branch)}`);
-    const list = Array.isArray(items) ? items : [items];
-    ul.innerHTML = list.length ? '' : '<li class="hint">Empty.</li>';
-    list.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'dir' ? -1 : 1));
-    for (const it of list) {
-      const li = document.createElement('li');
-      const a = document.createElement('a'); a.href = it.html_url; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = (it.type === 'dir' ? '📁 ' : '📄 ') + it.name;
-      const s = document.createElement('span'); s.className = 'hint';
-      s.textContent = it.type === 'dir' ? 'folder' : (it.size / 1024).toFixed(1) + ' KB';
-      li.append(a, s); ul.append(li);
+  (function () {
+    // ---------- which computer ----------
+    var osButtons = document.querySelectorAll('.os button');
+    function showOs(os) {
+      osButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-os') === os)); });
+      document.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.getAttribute('data-for') !== os; });
+      document.getElementById('dl-win').className = 'btn' + (os === 'win' ? '' : ' secondary');
+      document.getElementById('dl-mac').className = 'btn' + (os === 'mac' ? '' : ' secondary');
     }
-  } catch (e) {
-    ul.innerHTML = '';
-    const li = document.createElement('li'); li.className = 'hint';
-    li.textContent = e.status === 404 ? `No ${base} folder yet. It is created with your first upload.` : friendly(e);
-    ul.append(li);
-  }
-}
+    osButtons.forEach(function (b) { b.addEventListener('click', function () { showOs(b.getAttribute('data-os')); }); });
+    showOs(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win');
 
-// ---------- sign in with GitHub ----------
-const AUTH_ERRORS = {
-  access_denied: 'Sign-in was cancelled on GitHub.',
-  state_mismatch: 'Sign-in expired or was started in another window. Please sign in again.',
-  missing_code: 'GitHub did not complete the sign-in. Please sign in again.',
-  bad_verification_code: 'Sign-in took too long. Please sign in again.',
-  not_configured: 'The sign-in service is not set up yet. Use an access token instead.',
-  redirect_uri_mismatch: 'Sign-in is not set up correctly (callback URL mismatch). Ask the page owner to check the setup, or use an access token instead.',
-  incorrect_client_credentials: 'Sign-in is not set up correctly (app credentials). Ask the page owner to check the setup, or use an access token instead.',
-  exchange_failed: 'Could not reach GitHub to finish signing in. Please try again.',
-};
-function showSignedIn(login) {
-  const signedIn = load('source') === 'signin' && !!$('token').value.trim();
-  $('who').hidden = !(signedIn && login);
-  $('whoName').textContent = login ? '@' + login : '';
-  $('signin').hidden = signedIn;
-  $('signout').hidden = !$('token').value.trim();
-}
-async function fillUser() {
-  const me = await gh('/user');
-  if (me && me.login) { $('user').value = me.login; save('user', me.login); }
-  return me && me.login;
-}
-function signOut(quiet) {
-  $('token').value = ''; save('token', ''); save('source', '');
-  Object.assign(state, { owner: '', repo: '', branch: '' });
-  $('addCard').classList.add('locked'); $('listCard').classList.add('locked');
-  $('existing').innerHTML = '<li class="hint">Connect to see files.</li>';
-  showSignedIn('');
-  if (!quiet) setStatus($('connStatus'), 'Signed out. The token was removed from this page and this computer.', 'ok');
-}
-$('signout').onclick = () => signOut(false);
-$('token').addEventListener('input', () => { if (load('source') === 'signin') save('source', ''); showSignedIn(''); });
+    // ---------- quick start tabs ----------
+    var qtabs = document.querySelectorAll('.quick-tabs [role=tab]');
+    qtabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        qtabs.forEach(function (o) {
+          var on = o === t;
+          o.setAttribute('aria-selected', String(on));
+          document.getElementById(o.getAttribute('aria-controls')).hidden = !on;
+        });
+      });
+    });
 
-if (!SIGNIN_URL) {
-  $('signin').disabled = true; $('signinNote').hidden = false; $('tokenBox').open = true;
-} else {
-  $('signin').onclick = () => {
-    // Keep what the PM typed: the page is reloaded when GitHub sends them back.
-    save('repo', $('repo').value.trim()); save('folder', $('folder').value.trim());
-    session('remember', $('remember').checked ? '1' : 'no');
-    const nonce = Math.random().toString(36).slice(2);
-    session('pending', nonce);
-    location.href = SIGNIN_URL.replace(/\/+$/, '') + '/login';
-  };
-  if (load('token') && load('source') !== 'signin') $('tokenBox').open = true;
-}
+    document.getElementById('show-instructions').addEventListener('click', function () {
+      var d = document.getElementById('instructions');
+      d.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
-(async function handleSignInReturn() {
-  const st = $('connStatus');
-  if (location.hash.length > 1) {
-    const p = new URLSearchParams(location.hash.slice(1));
-    if (p.has('access_token') || p.has('auth_error')) {
-      // Remove the token from the address bar and history straight away.
-      history.replaceState(null, '', location.pathname + location.search);
-      const pending = session('pending');
-      session('pending', '');
-      const rememberPref = session('remember'); session('remember', '');
-      if (p.has('auth_error')) {
-        const code = p.get('auth_error');
-        return setStatus(st, AUTH_ERRORS[code] || `Sign-in failed (${code}). Please try again, or use an access token instead.`, 'err');
-      }
-      if (pending === '') return setStatus(st, 'Ignored a sign-in link that this page did not start. Click Sign in with GitHub.', 'err');
-      $('token').value = p.get('access_token');
-      save('source', 'signin');
-      if (rememberPref) $('remember').checked = rememberPref === '1';
-      save('token', $('remember').checked ? $('token').value.trim() : '');
-      setStatus(st, 'Signed in. Checking your GitHub account…');
-      try {
-        const login = await fillUser();
-        showSignedIn(login);
-        if (parseRepo($('repo').value)) $('connect').click();
-        else setStatus(st, `Signed in as @${login}. Paste the repo link and click Connect.`, 'ok');
-      } catch (e) {
-        signOut(true);
-        setStatus(st, 'Sign-in finished but GitHub did not accept the token: ' + friendly(e), 'err');
-      }
-      return;
+    // ---------- copy buttons ----------
+    document.querySelectorAll('.copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = document.getElementById(btn.getAttribute('data-copy')).textContent;
+        var label = btn.textContent;
+        var done = function () { btn.textContent = 'Copied'; btn.classList.add('done'); setTimeout(function () { btn.textContent = label; btn.classList.remove('done'); }, 2000); };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+        function fallback() {
+          var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+          document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta);
+        }
+      });
+    });
+
+    // ---------- setup downloads ----------
+    // The zips are built here from this site's own install.ps1 / install.sh, so they always match the one-line installers.
+    var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    function crc32(bytes) { var c = 0xffffffff; for (var i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+    function zip(files) {
+      // Stored (uncompressed) zip. Executable files keep their Unix mode so macOS can run them.
+      var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+      var now = new Date(), time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1),
+          date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+      files.forEach(function (f) {
+        var name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+        var local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true); local.setUint16(8, 0, true);
+        local.setUint16(10, time, true); local.setUint16(12, date, true); local.setUint32(14, crc, true);
+        local.setUint32(18, data.length, true); local.setUint32(22, data.length, true); local.setUint16(26, name.length, true); local.setUint16(28, 0, true);
+        parts.push(new Uint8Array(local.buffer), name, data);
+        var cen = new DataView(new ArrayBuffer(46));
+        cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, (3 << 8) | 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+        cen.setUint16(10, 0, true); cen.setUint16(12, time, true); cen.setUint16(14, date, true); cen.setUint32(16, crc, true);
+        cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true); cen.setUint16(28, name.length, true);
+        cen.setUint32(38, ((f.exec ? 0o100755 : 0o100644) << 16) >>> 0, true); cen.setUint32(42, offset, true);
+        central.push(new Uint8Array(cen.buffer), name);
+        offset += 30 + name.length + data.length;
+      });
+      var size = central.reduce(function (s, p) { return s + p.length; }, 0);
+      var end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+      end.setUint32(12, size, true); end.setUint32(16, offset, true);
+      return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
     }
-  }
-  // Saved sign-in from an earlier visit: show who is signed in.
-  if (load('source') === 'signin' && $('token').value.trim()) {
-    showSignedIn('');
-    try { showSignedIn(await fillUser()); } catch (e) { if (e.status === 401) { signOut(true); setStatus(st, 'Your sign-in has expired. Please sign in again.', 'err'); } }
-  } else showSignedIn('');
-})();
-
-// ---------- tabs ----------
-let pane = 'pFiles';
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
-  pane = t.dataset.pane;
-});
-
-// ---------- file picking ----------
-const drop = $('drop');
-drop.onclick = () => $('fileInput').click();
-$('fileInput').onchange = e => addFiles(e.target.files);
-['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
-function addFiles(list) { state.files.push(...list); renderPicked(); $('fileInput').value = ''; }
-function renderPicked() {
-  const ul = $('picked'); ul.innerHTML = '';
-  state.files.forEach((f, i) => {
-    const li = document.createElement('li');
-    const n = document.createElement('span'); n.textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
-    const x = document.createElement('button'); x.className = 'ghost'; x.textContent = 'Remove'; x.style.padding = '2px 8px';
-    x.onclick = () => { state.files.splice(i, 1); renderPicked(); };
-    li.append(n, x); ul.append(li);
-  });
-}
-
-// ---------- upload ----------
-async function freePath(path) {
-  try {
-    await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(path)}?ref=${encodeURIComponent(state.branch)}`);
-    const dot = path.lastIndexOf('.'); const slash = path.lastIndexOf('/');
-    return dot > slash ? `${path.slice(0, dot)}-${stamp()}${path.slice(dot)}` : `${path}-${stamp()}`;
-  } catch (e) { if (e.status === 404) return path; throw e; }
-}
-async function put(path, b64, what) {
-  const final = await freePath(path);
-  const user = $('user').value.trim();
-  const res = await gh(`/repos/${state.owner}/${state.repo}/contents/${encodePath(final)}`, {
-    method: 'PUT',
-    body: JSON.stringify({ message: `PM reference: ${what} (added by ${user})`, content: b64, branch: state.branch })
-  });
-  return res.content.html_url;
-}
-
-$('send').onclick = async () => {
-  const st = $('sendStatus'); const btn = $('send');
-  const dir = folderPath(); const user = $('user').value.trim();
-  const jobs = [];
-  if (pane === 'pFiles') {
-    if (!state.files.length) return setStatus(st, 'Choose at least one file.', 'err');
-    const big = state.files.find(f => f.size > 50 * 1024 * 1024);
-    if (big) return setStatus(st, `${big.name} is over 50 MB. GitHub cannot take it this way.`, 'err');
-    for (const f of state.files) jobs.push({ what: f.name, path: `${dir}/${cleanPart(f.name) || 'file'}`, b64: () => fileToB64(f) });
-  } else if (pane === 'pText') {
-    const title = $('noteTitle').value.trim(), body = $('noteBody').value.trim();
-    if (!title || !body) return setStatus(st, 'Add a title and the note.', 'err');
-    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n${body}\n`;
-    jobs.push({ what: title, path: `${dir}/${today()}-${slug(title)}.md`, b64: async () => textToB64(md) });
-  } else {
-    const url = $('linkUrl').value.trim(), title = $('linkTitle').value.trim() || url, note = $('linkNote').value.trim();
-    if (!/^https?:\/\//i.test(url)) return setStatus(st, 'Add a link starting with http:// or https://', 'err');
-    const md = `# ${title}\n\n_Added by ${user} on ${today()}_\n\n**Link:** <${url}>\n${note ? `\n${note}\n` : ''}`;
-    jobs.push({ what: `link ${title}`, path: `${dir}/${today()}-link-${slug(title)}.md`, b64: async () => textToB64(md) });
-  }
-  btn.disabled = true;
-  const done = [], failed = [];
-  for (const [i, j] of jobs.entries()) {
-    setStatus(st, `Adding ${i + 1} of ${jobs.length}: ${j.what}…`);
-    try { done.push(await put(j.path, await j.b64(), j.what)); }
-    catch (e) { failed.push(`${j.what}: ${friendly(e)}`); }
-  }
-  btn.disabled = false;
-  if (failed.length) setStatus(st, `Added ${done.length} of ${jobs.length}.\n` + failed.join('\n'), 'err');
-  else {
-    setStatus(st, `Added ${done.length} to ${dir} ✓`, 'ok');
-    if (pane === 'pFiles') { state.files = []; renderPicked(); }
-    if (pane === 'pText') { $('noteTitle').value = ''; $('noteBody').value = ''; }
-    if (pane === 'pLink') { $('linkUrl').value = ''; $('linkTitle').value = ''; $('linkNote').value = ''; }
-  }
-  refreshList();
-};
+    var README_WIN = 'PM Hub setup for Windows\r\n\r\nDouble-click "Install PM Hub" (or right-click setup.ps1 and choose Run with PowerShell).\r\nIf Windows says it protected your PC, click More info, then Run anyway.\r\nIt installs what is missing (Node.js, and Git with Git Credential Manager) for your user only,\r\ndownloads PM Hub to %LOCALAPPDATA%\\PMHub, adds a PM Hub shortcut and opens it.\r\nRun it again any time to update.\r\n';
+    var README_MAC = 'PM Hub setup for macOS\n\nRight-click "Install PM Hub.command" and choose Open (then Open again).\nIt installs what is missing (Node.js, and Git with Git Credential Manager),\ndownloads PM Hub to ~/Library/Application Support/PMHub, adds PM Hub to ~/Applications and opens it.\nRun it again any time to update.\n';
+    var status = document.getElementById('dl-status');
+    function save(blob, name) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+    document.querySelectorAll('[data-zip]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var mac = btn.getAttribute('data-zip') === 'mac';
+        var script = mac ? 'install.sh' : 'install.ps1';
+        status.textContent = 'Preparing the download…';
+        fetch(script, { cache: 'no-cache' }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.text();
+        }).then(function (text) {
+          var files = mac ? [
+            { name: 'pm-hub-setup/setup.sh', text: text.replace(/\r\n/g, '\n'), exec: true },
+            { name: 'pm-hub-setup/Install PM Hub.command', text: '#!/bin/bash\n# Runs the PM Hub setup in this folder.\ncd "$(dirname "$0")" || exit 1\nbash ./setup.sh\necho\nread -r -p "Press Return to close this window." _\n', exec: true },
+            { name: 'pm-hub-setup/README.txt', text: README_MAC }
+          ] : [
+            { name: 'pm-hub-setup/setup.ps1', text: text.replace(/\r?\n/g, '\r\n') },
+            { name: 'pm-hub-setup/Install PM Hub.cmd', text: '@echo off\r\nrem Runs the PM Hub setup in this folder.\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup.ps1"\r\necho.\r\npause\r\n' },
+            { name: 'pm-hub-setup/README.txt', text: README_WIN }
+          ];
+          save(zip(files), mac ? 'pm-hub-setup-macos.zip' : 'pm-hub-setup-windows.zip');
+          status.textContent = 'Downloaded. Unzip it and run "Install PM Hub". Or use the one-line Quick start below.';
+        }).catch(function () {
+          status.textContent = "Couldn't prepare the download here. Use the one-line Quick start below instead.";
+        });
+      });
+    });
+  })();
 </script>
 </body>
 </html>
