@@ -223,6 +223,23 @@
     if ($st -and $st.loggedIn) { Ok 'Signed in to Claude' }
     else { Write-Host '  !   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.' -ForegroundColor Yellow }
 
+    # --- PM Hub's commands in Claude Code (/pm-connect, /pm-status, /pm-push) ---
+    # Only when the claude command is installed; never stops the install. Safe to repeat.
+    if (Get-Command claude -ErrorAction SilentlyContinue) {
+      Step 'Adding PM Hub to Claude Code'
+      $market = if ($ref -eq 'main') { $Repo } else { "https://github.com/$Repo.git#$ref" }
+      $added = $false
+      try {
+        $ErrorActionPreference = 'Continue'
+        & claude plugin marketplace add $market 2>&1 | Out-Null
+        & claude plugin marketplace update pm-reference-hub 2>&1 | Out-Null
+        & claude plugin install pm-hub@pm-reference-hub 2>&1 | Out-Null
+        $added = ($LASTEXITCODE -eq 0)
+      } catch { $added = $false } finally { $ErrorActionPreference = 'Stop' }
+      if ($added) { Ok 'Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)' }
+      else { Say 'Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them.' }
+    }
+
     # Launcher: starts PM Hub without a console window and opens it in the browser
     # (or just opens it if it's already running).
     $toolPath = ($script:ExtraPath -join ';')
