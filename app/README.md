@@ -44,9 +44,9 @@ The installer:
 
 If something fails, it says what went wrong in plain English. PM Hub runs in the background with no console window. The shortcut opens it, or brings it back if it's already running.
 
-**Already use Claude Code?** Paste the prompt from [docs/install-prompt.md](../docs/install-prompt.md) into it. Claude Code runs the right line for your computer, fixes anything that goes wrong, checks your Claude sign-in, and opens PM Hub.
+**Already use Claude Code?** Paste the prompt from [docs/install-prompt.md](../docs/install-prompt.md) into it. Claude Code runs the right line for your computer, fixes anything that goes wrong, checks your Claude sign-in, opens PM Hub, and adds PM Hub's commands to Claude Code itself. In a new Claude Code chat you can then type `/pm-connect <GitHub link>`, drop in files or notes and say "file this", and use `/pm-status` and `/pm-push`: the same filing rules and the same pm/-only guard as the app, on the same project copies. The one-line installer also adds these commands, quietly, when it finds the `claude` command. See [PM Hub's commands in Claude Code](../README.md#pm-hubs-commands-in-claude-code-the-plugin).
 
-**Uninstall:** run `powershell -File "$env:LOCALAPPDATA\PMHub\uninstall.ps1"` (Windows) or `bash ~/Library/Application\ Support/PMHub/uninstall.sh` (Mac). Your chats and settings are kept.
+**Uninstall:** run `powershell -File "$env:LOCALAPPDATA\PMHub\uninstall.ps1"` (Windows) or `bash ~/Library/Application\ Support/PMHub/uninstall.sh` (Mac). Your chats and settings are kept To remove the Claude Code commands too: `claude plugin uninstall pm-hub@pm-reference-hub`.
 
 ## Install from source (developers)
 

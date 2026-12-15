@@ -132,6 +132,17 @@ CLAUDE_BIN="$(find "$ROOT/app/node_modules/@anthropic-ai" -path '*claude-agent-s
 if [ -n "$CLAUDE_BIN" ] && "$CLAUDE_BIN" auth status 2>/dev/null | grep -q '"loggedIn": *true'; then ok "Signed in to Claude"
 else printf '  \033[33m!   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.\033[0m\n'; fi
 
+# --- PM Hub's commands in Claude Code (/pm-connect, /pm-status, /pm-push) ---
+# Only when the claude command is installed; never stops the install. Safe to repeat.
+if have claude; then
+  step "Adding PM Hub to Claude Code"
+  if [ "$REF" = main ]; then MARKET="$REPO"; else MARKET="https://github.com/$REPO.git#$REF"; fi
+  claude plugin marketplace add "$MARKET" >/dev/null 2>&1
+  claude plugin marketplace update pm-reference-hub >/dev/null 2>&1
+  if claude plugin install pm-hub@pm-reference-hub >/dev/null 2>&1; then ok "Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)"
+  else say "Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them."; fi
+fi
+
 # Launcher script: starts PM Hub in the background and opens it (or just opens it if it's already running).
 LAUNCH="$ROOT/pm-hub.sh"
 cat > "$LAUNCH" <<EOF
