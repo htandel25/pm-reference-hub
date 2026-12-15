@@ -1,0 +1,49 @@
+name: PM Hub connector (MCP)
+
+# The connector bundles the app's own git, filing and pm/-guard code (app/src/server), so it is
+# tested whenever either changes. The packed Claude Desktop Extension is kept as a build artifact.
+
+on:
+  pull_request:
+    paths: ['mcp/**', 'app/src/**', 'app/package-lock.json', 'shared/**', '.github/workflows/mcp.yml']
+  push:
+    branches: [main]
+    paths: ['mcp/**', 'app/src/**', 'app/package-lock.json', 'shared/**', '.github/workflows/mcp.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            mcp/package-lock.json
+      # the shared app code is type-checked against the app's packages
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: mcp
+      - run: npm run typecheck
+        working-directory: mcp
+      # pack first: the tests also drive the built bundle over stdio, as Claude does
+      - run: npm run pack
+        working-directory: mcp
+      - run: npm test
+        working-directory: mcp
+      - if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: pm-hub-mcpb
+          path: mcp/dist/pm-hub.mcpb

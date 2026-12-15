@@ -96,3 +96,9 @@ How it fits together:
 - **No Node.js.** The hook and [`scripts/pm.sh`](plugin/pm-hub/scripts/pm.sh) are POSIX `sh` + `awk` + `git`. The hook runs through `git -c alias.pmhub=!sh`, which uses Git's own `sh`, so it also works on Windows when Claude Code can't find Git Bash and uses PowerShell (there, only the plugin's script may run).
 - **GitHub sign-in** goes through Git and Git Credential Manager, like the app: the first network step opens GitHub in the browser. No GitHub CLI, no tokens in files or chat.
 - **Tests**: `sh plugin/pm-hub/tests/guard-test.sh` (the guard, about 100 cases) and `sh plugin/pm-hub/tests/pm-test.sh` (connect, status, push, copy against local repos: empty repo, light copy, rebase, clash). CI runs both on Windows (Git Bash, gawk), macOS (BSD awk) and Ubuntu (dash, mawk, no Node.js): [`.github/workflows/plugin.yml`](.github/workflows/plugin.yml).
+
+## PM Hub in the Claude desktop chat (the connector)
+
+[`mcp/`](mcp) is a local MCP server ("PM Hub connector") for the normal Claude desktop app chat, and Claude Code. It has the same tools as the plugin: `pm_connect`, `pm_file`, `pm_status`, `pm_push`, `pm_list` and `pm_read`. It follows the same filing rules (`shared/filing-rules.md`) and the same `pm/`-only guard, enforced in the server, and it uses the app's own git and GitHub sign-in code. A PM installs it by double-clicking `pm-hub.mcpb`. Claude runs it with the Node.js it ships with, so the only thing the PM needs is Git, which the installers already set up.
+
+How to build it, try it locally and install it: [mcp/README.md](mcp/README.md).

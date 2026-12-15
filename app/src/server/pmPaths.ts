@@ -91,6 +91,30 @@ function realpathOfExistingPrefix(p: string): string {
   }
 }
 
+/**
+ * True when part of the path exists but can't be resolved: a link to something missing ("dangling").
+ * Writing through one would create its target, which may be outside pm/, so the guard refuses it.
+ */
+function hasUnresolvableLink(p: string): boolean {
+  let current = p;
+  for (;;) {
+    try {
+      fs.realpathSync.native(current);
+      return false;
+    } catch {
+      try {
+        fs.lstatSync(current);
+        return true;
+      } catch {
+        /* doesn't exist: look at the parent */
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
 export interface GuardResult {
   allowed: boolean;
   /** Absolute, resolved path the write would go to. */
@@ -126,6 +150,9 @@ export function checkPmWrite(repoRoot: string, target: string): GuardResult {
       relative: relative.startsWith('..') ? undefined : relative,
       reason: `PM Hub can only write inside the ${PM_ROOT}/ folder. "${relative.startsWith('..') ? target : relative}" is outside it.`,
     };
+  }
+  if (hasUnresolvableLink(abs)) {
+    return { allowed: false, absolute: real, relative, reason: `"${relative}" is a link to something that doesn't exist, so PM Hub won't write through it.` };
   }
   if (real.split(path.sep).some((seg) => seg.toLowerCase() === '.git')) {
     return { allowed: false, absolute: real, relative, reason: 'Writing into .git is never allowed.' };

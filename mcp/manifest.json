@@ -1,0 +1,37 @@
+{
+  "manifest_version": "0.3",
+  "name": "pm-hub",
+  "display_name": "PM Hub",
+  "version": "0.1.0",
+  "description": "File project references (documents, meeting notes, links) into your project's GitHub pm/ folder, and push them, from Claude.",
+  "long_description": "PM Hub connects Claude to a project's GitHub repo. Give Claude the repo link once, then drop in documents, paste meeting notes or share links: Claude writes a summary, and PM Hub keeps the original under a clean dated name in the right pm/ folder, never overwrites, and keeps pm/INDEX.md up to date. Ask what's waiting, then say push. PM Hub only ever writes inside pm/. It uses Git and your own GitHub sign-in (Git Credential Manager, in the browser); it never asks for a token. Install Git with the PM Hub installer first: https://htandel25.github.io/pm-reference-hub/",
+  "author": { "name": "PM Reference Hub", "url": "https://github.com/htandel25/pm-reference-hub" },
+  "repository": { "type": "git", "url": "https://github.com/htandel25/pm-reference-hub" },
+  "homepage": "https://htandel25.github.io/pm-reference-hub/",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs"]
+    }
+  },
+  "tools": [
+    { "name": "pm_connect", "description": "Connect a project's GitHub repo (light copy with only pm/)." },
+    { "name": "pm_file", "description": "File a document, pasted notes or a link into pm/ with a summary, and update INDEX.md." },
+    { "name": "pm_status", "description": "What changed in pm/ and isn't on GitHub yet." },
+    { "name": "pm_push", "description": "Commit pm/ only, bring in GitHub's changes and push." },
+    { "name": "pm_list", "description": "List or search what is filed." },
+    { "name": "pm_read", "description": "Read a filed reference." }
+  ],
+  "prompts": [
+    { "name": "pm-hub-rules", "description": "How PM Hub files references.", "text": "Use the PM Hub filing rules." }
+  ],
+  "keywords": ["project management", "github", "notes", "filing"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=20.11.0" }
+  }
+}
