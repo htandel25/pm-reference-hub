@@ -98,6 +98,7 @@
     if ($env:PMHUB_FOLDER) { $gitArgs += @('--folder', ($env:PMHUB_FOLDER -replace '\\', '/')) }
     $dir = $null
     $ErrorActionPreference = 'Continue'
+    Set-Location $HOME # never inside another repo: git would hand that repo to the script
     & $git @gitArgs 2>&1 | ForEach-Object {
       $line = "$_"
       if ($line -match '^PROJECT_DIR=(.+)$') { $dir = $Matches[1] }

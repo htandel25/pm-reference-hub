@@ -14,6 +14,10 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib.sh"
 
 export GIT_TERMINAL_PROMPT=0
+# Run through `git -c alias.pmhub=!sh pmhub` (Windows without Git Bash, and the open command), git
+# hands its own repo to the script in GIT_DIR. Every git command here names its folder with -C, and
+# must not be pointed back at whatever repo the command was started from.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX
 PROJECTS="$PMH_STATE/projects"
 CURRENT="$PMH_STATE/current"
 

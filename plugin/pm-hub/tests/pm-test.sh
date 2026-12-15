@@ -155,6 +155,12 @@ git clone -q -b pm-hub-test "$WORK/github/acme/proj.git" "$WORK/proj-full"
 git -C "$WORK/proj-full" remote set-url origin https://github.com/acme/proj
 out=$(CWD="$WORK/proj-full/src" pmsh where); expect "full copy is not auto-connected" "$out" "full copy of acme/proj"
 [ ! -s "$PM_HUB_DATA_DIR/claude-plugin/projects" ] && ok || bad "a full copy must not be remembered"
+# Run through git's alias from inside another repo (how PowerShell and the open command run it): git
+# then exports GIT_DIR, which must not send pm.sh's git commands to that other repo.
+rm -rf "$WORK/proj-alias"
+out=$(cd "$WORK/seed" && git -c 'alias.pmhub=!sh' pmhub "$PM" connect https://github.com/acme/proj --branch pm-hub-test --folder "$WORK/proj-alias" 2>&1)
+expect "connect through git alias" "$out" "Branch: pm-hub-test"
+[ "$(git -C "$WORK/seed" config --get core.sparseCheckout)" != true ] && [ "$(git -C "$WORK/seed" symbolic-ref --short HEAD)" = main ] && ok || bad "the repo it was started from was changed"
 # Reusing a copy and switching it to another branch.
 out=$(pmsh connect https://github.com/acme/proj --folder "$WORK/proj-main" --branch pm-hub-test)
 expect "reuse + switch branch" "$out" "Branch: pm-hub-test"
