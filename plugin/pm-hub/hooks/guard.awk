@@ -60,7 +60,7 @@ function fold(s) { return FOLD ? tolower(s) : s }
 function native(p) { return (WIN && p ~ /^\/[a-z](\/|$)/) ? toupper(substr(p, 2, 1)) ":" (length(p) > 2 ? substr(p, 3) : "/") : p }
 function within(p, r) { return p == r || substr(p, 1, length(r) + 1) == r "/" }
 
-function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, ok, out, roots) {
+function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, ok, out, roots, inroot) {
   state = datadir() "/claude-plugin"
   nroots = 0
   while ((getline line < (state "/projects")) > 0) {
@@ -73,9 +73,14 @@ function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, 
 
   active = PMRUN
   if (!active && sfile != "" && (getline line < sfile) >= 0) { active = 1; close(sfile) }
-  if (!active && START != "?") for (i = 1; i <= nroots; i++) if (within(fold(START), root[i])) active = 1
+  inroot = 0
+  if (START != "?") for (i = 1; i <= nroots; i++) if (within(fold(START), root[i])) inroot = 1
+  if (!active && inroot) active = 1
   if (!active) { print "ALLOW"; return }
-  if (PMRUN && sfile != "") print "MARK\t" sfile
+  # A developer's full copy of a project with PM Hub in its settings is never a connected folder
+  # (pm.sh only connects a PM's light copy by itself). Running a PM Hub command there must not lock
+  # the developer's whole session to pm/, so the session isn't remembered.
+  if (PMRUN && sfile != "" && (inroot || !devcopy(START))) print "MARK\t" sfile
 
   if (nb > 0) { print "DENY\t" bl[1]; return }
   if (np == 0) { print "ALLOW"; return }
@@ -93,6 +98,25 @@ function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, 
     if (!ok) { print "DENY\tPM Hub only writes inside the project's pm/ folder. " native(pl[k]) " is outside it, so this was blocked."; return }
   }
   print "CHECK" out
+}
+
+# Is the git work tree that holds a folder a project whose .claude/settings.json switches PM Hub on?
+# Only the work tree's top folder counts: the user's own ~/.claude/settings.json may name PM Hub too.
+function devcopy(d,   f, line, hit, n, top) {
+  if (d == "?") return 0
+  for (n = 0; n < 40; n++) {
+    top = ((getline line < (d "/.git/HEAD")) > 0); close(d "/.git/HEAD")
+    if (!top) { top = ((getline line < (d "/.git")) > 0 && line ~ /^gitdir:/); close(d "/.git") }
+    if (top) break
+    if (d == "/" || d !~ /\//) return 0
+    sub(/\/[^\/]*$/, "", d)
+    if (d == "") d = "/"
+  }
+  if (!top || fold(d) == fold(HOME)) return 0
+  f = d "/.claude/settings.json"; hit = 0
+  while ((getline line < f) > 0) if (line ~ /"pm-hub@pm-reference-hub"[ \t]*:[ \t]*true/) hit = 1
+  close(f)
+  return hit
 }
 
 function psblock() {

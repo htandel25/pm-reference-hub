@@ -91,10 +91,33 @@ Then, in a new Claude Code chat:
 | `/pm-status` | What changed in `pm/` and isn't on GitHub yet, in plain words. |
 | `/pm-push` | Stages `pm/` only, commits (Claude writes the message), pulls with rebase and pushes, like the app's Sync panel. The first push to an empty repo creates its `main` branch; a protected branch gets its own `pm-hub/<login>` branch and a pull request link. `--keep-mine` settles a clash in favour of your version. |
 
+### PM Hub built into a project (no `/plugin`, no `/pm-connect`)
+
+**Developers, once per project:** commit the PM Hub settings to the project repo: `.claude/settings.json` with `extraKnownMarketplaces` (this repo) and `enabledPlugins` (`pm-hub@pm-reference-hub`). The file, the steps and a helper that puts it on a branch and opens the pull request link (it never pushes to the default branch): [`project-template/`](project-template). From a clone of the project:
+
+```
+curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/project-template/add-pm-hub.sh | sh
+```
+
+**PMs, per project:** one line downloads a light copy with only `pm/` and `.claude/` (and the top-level files), or reuses the copy already on the computer, then starts Claude Code in it. It needs no Node.js; it installs Git and Claude Code for the user if they're missing, and GitHub sign-in goes through Git Credential Manager.
+
+| Computer | Paste this, with the project's repo |
+| --- | --- |
+| Windows (PowerShell) | `$env:PMHUB_REPO='your-org/your-repo'; irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.ps1 \| iex` |
+| macOS (Terminal) | `curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.sh \| bash -s your-org/your-repo` |
+
+The first time, Claude Code asks whether to trust the folder; after **Yes** it adds the PM Hub plugin by itself (from the project's settings), and `/pm-status`, "file this" and `/pm-push` work straight away. Options: `PMHUB_BRANCH` / `--branch` opens another branch (PM Hub then pushes to that branch), `PMHUB_FOLDER` / `--folder` picks where the copy lives. The scripts are [`open.ps1`](open.ps1) and [`open.sh`](open.sh); they run the plugin's own `pm.sh connect`, so the copy is the same one `/pm-connect` and the PM Hub app use. The Claude desktop app has no documented way to open its Code tab on a folder from a command, so the line opens Claude Code in the terminal and also prints the folder to pick in the desktop app's Code tab.
+
+How a folder counts as connected:
+
+- A PM's **light copy** of a project whose committed `.claude/settings.json` turns `pm-hub@pm-reference-hub` on is connected by itself the first time any PM Hub command runs there; from then on the `pm/`-only guard is on in that folder.
+- A developer's **full clone** of the same project is never connected by itself, and running a PM Hub command there doesn't lock the session to `pm/`, so developers keep writing code. `/pm-connect` still works there if someone wants it.
+- Projects without the settings file work as before: `/pm-connect <GitHub link>`.
+
 How it fits together:
 
 - **Same filing rules as the app.** They live in one file, [`shared/filing-rules.md`](shared/filing-rules.md). `npm run rules` (in `app/`) writes them into the app's system prompt ([`app/src/server/filingRules.ts`](app/src/server/filingRules.ts)) and into the plugin's filing skill; `app/test/filingRules.test.ts` fails if either copy differs.
 - **Same pm/-only guard.** A `PreToolUse` hook ([`hooks/guard.sh`](plugin/pm-hub/hooks/guard.sh) + [`guard.awk`](plugin/pm-hub/hooks/guard.awk)) mirrors [`app/src/server/policy.ts`](app/src/server/policy.ts): in a PM Hub session, Write, Edit, MultiEdit and NotebookEdit may only write strictly inside the project's `pm/` (never `.git`, never through a symlink); Bash may run read-only commands and file commands whose targets are inside `pm/`; git is limited to read-only subcommands (pushing is `/pm-push`'s job); interpreters, `$(...)`, variables in paths and unknown programs are refused. A "PM Hub session" is one that has run the plugin's script (`/pm-connect`, `/pm-status`, `/pm-push` or filing) or works inside a connected project folder; other Claude sessions are left alone. If the hook can't run, the tool call is blocked (`onFailure: block`).
 - **No Node.js.** The hook and [`scripts/pm.sh`](plugin/pm-hub/scripts/pm.sh) are POSIX `sh` + `awk` + `git`. The hook runs through `git -c alias.pmhub=!sh`, which uses Git's own `sh`, so it also works on Windows when Claude Code can't find Git Bash and uses PowerShell (there, only the plugin's script may run).
 - **GitHub sign-in** goes through Git and Git Credential Manager, like the app: the first network step opens GitHub in the browser. No GitHub CLI, no tokens in files or chat.
-- **Tests**: `sh plugin/pm-hub/tests/guard-test.sh` (the guard, about 100 cases) and `sh plugin/pm-hub/tests/pm-test.sh` (connect, status, push, copy against local repos: empty repo, light copy, rebase, clash). CI runs both on Windows (Git Bash, gawk), macOS (BSD awk) and Ubuntu (dash, mawk, no Node.js): [`.github/workflows/plugin.yml`](.github/workflows/plugin.yml).
+- **Tests**: `sh plugin/pm-hub/tests/guard-test.sh` (the guard, about 110 cases), `sh plugin/pm-hub/tests/pm-test.sh` (connect, status, push, copy against local repos: empty repo, light copy, rebase, clash, a PM Hub project connected by itself, branches) and `sh project-template/tests/add-pm-hub-test.sh` (the developers' helper). CI runs both on Windows (Git Bash, gawk), macOS (BSD awk) and Ubuntu (dash, mawk, no Node.js): [`.github/workflows/plugin.yml`](.github/workflows/plugin.yml).

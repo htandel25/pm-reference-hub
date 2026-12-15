@@ -171,6 +171,21 @@ _out=$(printf '{"session_id":"s1","cwd":"%s","tool_name":"Write","tool_input":{"
 check deny "cwd inside the project" s-new "$REPO/pm" Write file_path "$REPO/src/x.ts"
 check allow "cwd inside the project, pm write" s-new2 "$REPO" Write file_path "$REPO/pm/x.md"
 
+# --- a developer's full copy of a project with PM Hub in its settings (not a connected folder) ---
+DEV="$WORK/dev/site"
+mkdir -p "$DEV/.git" "$DEV/.claude" "$DEV/src"
+printf 'ref: refs/heads/main\n' > "$DEV/.git/HEAD"
+cp "$PLUGIN/../../project-template/.claude/settings.json" "$DEV/.claude/settings.json"
+check allow "pm.sh in a dev's full copy" s-dev "$DEV/src" Bash command "sh \"$SCRIPT\" where"
+[ ! -f "$STATE/sessions/s-dev" ] && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: a dev's session was locked to pm/"; }
+check allow "dev keeps writing code afterwards" s-dev "$DEV" Write file_path "$DEV/src/app.ts"
+# ... but the same project, once connected (a PM's light copy), is guarded.
+printf '%s\n' "$DEV" >> "$STATE/projects"
+check allow "pm.sh in a connected PM Hub project" s-pmcopy "$DEV" Bash command "sh \"$SCRIPT\" where"
+[ -f "$STATE/sessions/s-pmcopy" ] && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: a PM's session in a connected project was not recorded"; }
+check deny "PM copy: write outside pm/" s-other2 "$DEV" Write file_path "$DEV/src/app.ts"
+check allow "PM copy: write in pm/" s-other2 "$DEV" Write file_path "$DEV/pm/hub-test/n.md"
+
 # --- a broken hook input is blocked in a guarded session ---
 _out=$(printf '{"session_id":"s1","cwd":"%s","tool_name":"Bash","tool_input":{"command":"x","command":"y"}}' "$(jstr "$REPO")" | sh "$PLUGIN/hooks/guard.sh")
 printf '%s' "$_out" | grep -q deny && pass=$((pass + 1)) || { failed=$((failed + 1)); echo "FAIL: duplicate command key was not blocked"; }
