@@ -1,7 +1,7 @@
 name: PM Hub connector (MCP)
 
-# The connector bundles the app's own git, filing and pm/-guard code (app/src/server), so it is
-# tested whenever either changes. The packed Claude Desktop Extension is kept as a build artifact.
+# The connector carries copies of the app's git, filing and pm/-guard code (mcp/src/core), so it is
+# tested whenever either changes; a drift test fails if the copies differ. The packed Claude Desktop Extension is kept as a build artifact.
 
 on:
   pull_request:
@@ -27,12 +27,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            app/package-lock.json
-            mcp/package-lock.json
-      # the shared app code is type-checked against the app's packages
-      - run: npm ci
-        working-directory: app
+          cache-dependency-path: mcp/package-lock.json
+      # mcp/ is self-contained: only its own packages (test/core-copy.test.ts checks its copies of app code)
       - run: npm ci
         working-directory: mcp
       - run: npm run typecheck

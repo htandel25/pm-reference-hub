@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": false,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "../app/src/server/pmPaths.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts"]
 }

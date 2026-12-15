@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { checkPmWrite, cleanExtension, cleanFolder, datedFileName, isoDate, PM_ROOT, toRepoRelative } from '../../app/src/server/pmPaths.js';
-import { updateIndexFile } from '../../app/src/server/pmFiles.js';
-import { extractText } from '../../app/src/server/extract.js';
+import { checkPmWrite, cleanExtension, cleanFolder, datedFileName, isoDate, PM_ROOT, toRepoRelative } from './core/server/pmPaths.js';
+import { updateIndexFile } from './core/server/pmFiles.js';
+import { extractText } from './core/server/extract.js';
 
 /** Largest original the connector copies into pm/ (GitHub refuses files over 100 MB; keep well below). */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -220,7 +220,10 @@ function isWebLink(url: string): boolean {
  * and a row in INDEX.md (in the working subfolder when there is one). Every write is checked
  * against the pm/-only guard.
  */
-export async function fileReference(repoRoot: string, workRoot: string, req: FileRequest, addedBy: string): Promise<FileOutcome> {
+export async function fileReference(projectPath: string, workRoot: string, req: FileRequest, addedBy: string): Promise<FileOutcome> {
+  // The guard resolves short names (C:\Users\RUNNER~1) and links (/var -> /private/var); repo paths are
+  // measured from the same resolved folder.
+  const repoRoot = fs.realpathSync.native(projectPath);
   const title = req.title?.trim();
   if (!title) throw new FilingError('Give the reference a short title.');
   const date = isoDate(req.date || new Date());

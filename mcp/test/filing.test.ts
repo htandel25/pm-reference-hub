@@ -154,6 +154,15 @@ describe('fileReference', () => {
     expect(fs.existsSync(src)).toBe(true); // the PM's own copy is left where it was
   });
 
+  it('works when the project folder is reached through a link or short name (macOS /var, Windows RUNNER~1)', async () => {
+    const via = path.join(root, `via-link-${n}`);
+    if (!tryLink(repo, via, 'junction')) return;
+    const r = await fileReference(via, 'hub-test', { kind: 'note', title: 'Linked', folder: 'meetings', date: '2026-12-09', text: 't', summary: '# Linked\n\ns' }, 'PM');
+    expect(r.status === 'filed' && r.saved).toEqual(['pm/hub-test/meetings/2026-12-09-linked.md']);
+    expect(r.status === 'filed' && r.index).toBe('pm/hub-test/INDEX.md');
+    expect(read('pm/hub-test/INDEX.md')).toContain('(meetings/2026-12-09-linked.md)');
+  });
+
   it('a file never overwrites: the second one gets -2', async () => {
     const src = path.join(root, `sow-${n}.txt`);
     fs.writeFileSync(src, 'v1');

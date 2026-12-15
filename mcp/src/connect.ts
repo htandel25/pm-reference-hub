@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { run } from '../../app/src/server/exec.js';
-import { cloneRepo, detectDefaultBranch, git, initialPushMode, prepareClone, projectId } from '../../app/src/server/git.js';
-import { branchProtected, configureGitHub, gcmAccounts, githubApi, githubCredential } from '../../app/src/server/github.js';
-import { cleanFolder, parseGitHubRepo, PM_ROOT } from '../../app/src/server/pmPaths.js';
-import type { Project } from '../../app/src/shared/types.js';
+import { run } from './core/server/exec.js';
+import { cloneRepo, detectDefaultBranch, git, initialPushMode, prepareClone, projectId } from './core/server/git.js';
+import { branchProtected, configureGitHub, gcmAccounts, githubApi, githubCredential } from './core/server/github.js';
+import { cleanFolder, parseGitHubRepo, PM_ROOT } from './core/server/pmPaths.js';
+import type { Project } from './core/shared/types.js';
 import type { Connector } from './state.js';
 
 export const NO_GIT =

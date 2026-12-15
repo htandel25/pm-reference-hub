@@ -18,8 +18,6 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node20',
-  // app/src/server/*.ts is shared with the PM Hub app; its packages come from this folder's node_modules.
-  nodePaths: [path.join(here, 'node_modules')],
   banner: { js: "import { createRequire as __pmhubRequire } from 'node:module'; const require = __pmhubRequire(import.meta.url);" },
   legalComments: 'none',
   logLevel: 'warning',
@@ -33,7 +31,7 @@ if (process.argv.includes('--pack')) {
   manifest.version = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).version;
   fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(manifest, null, 2));
   fs.copyFileSync(path.join(out, 'server', 'index.mjs'), path.join(stage, 'server', 'index.mjs'));
-  fs.copyFileSync(path.join(here, '..', 'app', 'assets', 'icon-256.png'), path.join(stage, 'icon.png'));
+  fs.copyFileSync(path.join(here, 'assets', 'icon.png'), path.join(stage, 'icon.png'));
   const mcpb = path.join(here, 'node_modules', '@anthropic-ai', 'mcpb', 'dist', 'cli', 'cli.js');
   const target = path.join(out, 'pm-hub.mcpb');
   execFileSync(process.execPath, [mcpb, 'validate', path.join(stage, 'manifest.json')], { stdio: 'inherit' });

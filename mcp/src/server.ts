@@ -3,10 +3,10 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { describeChangesForCommit, gitUserName, pushToGitHub, syncStatus, withProjectLock } from '../../app/src/server/git.js';
-import { searchPm } from '../../app/src/server/pmFiles.js';
-import { PM_ROOT } from '../../app/src/server/pmPaths.js';
-import type { Project, SyncResult, SyncStatus } from '../../app/src/shared/types.js';
+import { describeChangesForCommit, gitUserName, pushToGitHub, syncStatus, withProjectLock } from './core/server/git.js';
+import { searchPm } from './core/server/pmFiles.js';
+import { PM_ROOT } from './core/server/pmPaths.js';
+import type { Project, SyncResult, SyncStatus } from './core/shared/types.js';
 import { connect, describeProject, gitInstalled, NO_GIT, useAccount } from './connect.js';
 import { FILING_RULES } from './filingRules.js';
 import { fileReference, FilingError, readDocument, resolveProjectFile, type FileRequest } from './filing.js';
@@ -184,7 +184,8 @@ export function createServer(opts: ServerOptions = {}): McpServer {
     () =>
       guarded(async () => {
         if (!(await gitInstalled())) return fail(NO_GIT);
-        const p = needProject();
+        const p = c.current();
+        if (!p) return ok('No project connected yet. Ask the PM for the GitHub link of their project and call pm_connect with it.');
         return ok(`${describeProject(c, p)}\n\n${describeStatus(p, await syncStatus(p, { fetch: true }))}`);
       }),
   );

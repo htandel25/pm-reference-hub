@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { Store } from '../../app/src/server/store.js';
-import type { Project } from '../../app/src/shared/types.js';
+import { Store } from './core/server/store.js';
+import type { Project } from './core/shared/types.js';
 
 /**
  * What the connector remembers between chats, next to the PM Hub app's own files

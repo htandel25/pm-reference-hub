@@ -12,7 +12,9 @@
     "pack": "node scripts/build.mjs --pack",
     "start": "node dist/server/index.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sync": "node scripts/sync-from-app.mjs",
+    "desktop-config": "node scripts/desktop-config.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
