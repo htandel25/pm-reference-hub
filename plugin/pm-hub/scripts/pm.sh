@@ -3,7 +3,7 @@
 # It does what PM Hub's app does (app/src/server/git.ts): a light copy with only pm/, and pushes that
 # only ever stage pm/. POSIX sh and git only; GitHub sign-in goes through Git Credential Manager.
 #
-#   pm.sh connect <GitHub link> [--folder <path>] [--account <github login>]
+#   pm.sh connect <GitHub link> [--folder <path>] [--account <github login>] [--branch <branch>]
 #   pm.sh where
 #   pm.sh status
 #   pm.sh push [--message <text> | --message-stdin] [--keep-mine]
@@ -144,24 +144,48 @@ slug_of() {
 
 origin_slug() { slug_of "$(git -C "$1" config --get remote.origin.url 2>/dev/null)"; }
 
-# The project to work on: the connected folder that holds the current folder, else the last one connected.
+# A PM Hub project: its committed .claude/settings.json turns the PM Hub plugin on (see project-template/).
+is_pmhub_project() { grep -q '"pm-hub@pm-reference-hub"[[:space:]]*:[[:space:]]*true' "$1/.claude/settings.json" 2>/dev/null; }
+is_light_copy() { [ "$(git -C "$1" config --get core.sparseCheckout 2>/dev/null)" = true ]; }
+
+# The project to work on, in P: the connected folder that holds the current folder; else the folder
+# Claude was opened in, when it is a PM's light copy of a PM Hub project (it is then connected
+# without /pm-connect); else the last one connected. A developer's full copy of a PM Hub project is
+# never connected by itself, so the pm/-only guard doesn't switch on where people write code.
 current_project() {
+  P=; AUTO=; FULL=
   _here=$(pmh_fold "$(pmh_lex "$(pmh_native "$(pmh_canon "$PWD")")")")
   if [ -f "$PROJECTS" ]; then
     while IFS= read -r _l || [ -n "$_l" ]; do
       [ -n "$_l" ] && [ -d "$_l/.git" ] || continue
-      case "$_here/" in "$(pmh_fold "$(pmh_lex "$_l")")"/*) say "$_l"; return 0 ;; esac
+      case "$_here/" in "$(pmh_fold "$(pmh_lex "$_l")")"/*) P=$_l; return 0 ;; esac
     done < "$PROJECTS"
   fi
+  _top=$(git rev-parse --show-toplevel 2>/dev/null)
+  if [ -n "$_top" ] && [ -n "$(origin_slug "$_top")" ] && is_pmhub_project "$_top"; then
+    if is_light_copy "$_top"; then P=$(pmh_lex "$_top"); AUTO=1; return 0; fi
+    FULL=$_top
+  fi
   _c=$(cat "$CURRENT" 2>/dev/null)
-  [ -n "$_c" ] && [ -d "$_c/.git" ] && { say "$_c"; return 0; }
+  [ -n "$_c" ] && [ -d "$_c/.git" ] && { P=$_c; return 0; }
   return 1
 }
 
 need_project() {
-  P=$(current_project) || fail "No PM Hub project is connected yet. Run /pm-connect with the GitHub link of the project repo, for example: /pm-connect https://github.com/your-org/your-repo"
+  current_project
+  if [ -n "$FULL" ] && [ -z "$AUTO" ]; then
+    _s=$(origin_slug "$FULL")
+    fail "This folder is a full copy of $_s (a developer's copy), so PM Hub doesn't switch on here by itself: it would stop Claude writing code outside pm/. PMs open their project with the PM Hub open command, which makes a light copy. To file from this copy anyway, run /pm-connect https://github.com/$_s"
+  fi
+  [ -n "$P" ] || fail "No PM Hub project is connected yet. Run /pm-connect with the GitHub link of the project repo, for example: /pm-connect https://github.com/your-org/your-repo"
   SLUG=$(origin_slug "$P")
   URL="https://github.com/$SLUG"
+  if [ -n "$AUTO" ]; then
+    # Opened straight in a PM Hub project: connect it now, as /pm-connect would.
+    prepare_clone
+    remember_project "$P"
+    P=$(cat "$CURRENT")
+  fi
 }
 
 use_github() { gcm_init; ACCOUNT=$(choose_account); }
@@ -189,6 +213,12 @@ detect_branch() {
 }
 
 branch_of() { # the branch PM Hub pushes to, from what the clone remembers
+  # A copy opened on another branch (open --branch) pushes to that branch, not the default one.
+  _cur=$(git -C "$P" symbolic-ref --short HEAD 2>/dev/null)
+  if [ -n "$_cur" ] && [ "$(git -C "$P" config --get "branch.$_cur.remote" 2>/dev/null)" = origin ]; then
+    _b=$(git -C "$P" config --get "branch.$_cur.merge" 2>/dev/null | sed 's#^refs/heads/##')
+    case "$_b" in "" | pm-hub/*) ;; *) git -C "$P" rev-parse --verify --quiet "refs/remotes/origin/$_b" >/dev/null && { say "$_b"; return; } ;; esac
+  fi
   _b=$(git -C "$P" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
   [ -n "$_b" ] || _b=$(git -C "$P" symbolic-ref --short HEAD 2>/dev/null)
   [ -n "$_b" ] || _b=main
@@ -228,10 +258,11 @@ projects_dir() { # where clones live: the PM Hub app's projects folder, so the a
 # ---------------- commands ----------------
 
 cmd_connect() {
-  LINK=; FOLDER=; WANT_ACCOUNT=
+  LINK=; FOLDER=; WANT_ACCOUNT=; WANT_BRANCH=
   while [ $# -gt 0 ]; do
     case "$1" in
       --folder) FOLDER=$2; shift 2 ;;
+      --branch) WANT_BRANCH=$2; shift 2 ;;
       --account) WANT_ACCOUNT=$2; shift 2 ;;
       *) [ -z "$LINK" ] && LINK=$1; shift ;;
     esac
@@ -281,18 +312,31 @@ cmd_connect() {
     REUSED=
     [ -e "$FOLDER" ] && [ -n "$(ls -A "$FOLDER" 2>/dev/null)" ] && fail "$(pmh_native "$FOLDER") already exists and isn't a copy of $SLUG. Pick another folder with --folder."
     mkdir -p "$(dirname "$FOLDER")" || fail "Couldn't create $(pmh_native "$(dirname "$FOLDER")")."
-    say "Downloading a light copy of $SLUG (only the pm/ folder and the top-level files)..."
-    if ! _out=$(G clone --quiet --filter=blob:none --sparse "$URL.git" "$FOLDER" 2>&1); then
+    say "Downloading a light copy of $SLUG (only the pm/ and .claude/ folders and the top-level files)..."
+    set -- clone --quiet --filter=blob:none --sparse
+    [ -n "$WANT_BRANCH" ] && set -- "$@" --branch "$WANT_BRANCH"
+    if ! _out=$(G "$@" "$URL.git" "$FOLDER" 2>&1); then
       rm -rf "$FOLDER"
       explain "$_out" clone
       exit 1
     fi
-    if ! _out=$(G -C "$FOLDER" sparse-checkout set --cone pm 2>&1); then
+    if ! _out=$(G -C "$FOLDER" sparse-checkout set --cone pm .claude 2>&1); then
       rm -rf "$FOLDER"
       explain "$_out" clone
       exit 1
     fi
     P=$FOLDER
+  fi
+
+  # A light copy also gets .claude/: a project's committed settings switch PM Hub on there.
+  if [ -n "$REUSED" ] && is_light_copy "$P" && ! git -C "$P" sparse-checkout list 2>/dev/null | grep -q -x '\.claude'; then
+    G -C "$P" sparse-checkout add .claude >/dev/null 2>&1 || say "(Couldn't add the .claude folder to the light copy just now.)"
+  fi
+  if [ -n "$WANT_BRANCH" ] && [ "$(git -C "$P" symbolic-ref --short HEAD 2>/dev/null)" != "$WANT_BRANCH" ]; then
+    [ -z "$(git -C "$P" status --porcelain -- pm/ 2>/dev/null)" ] || fail "There are pm/ changes in $(pmh_native "$P") that aren't on GitHub yet. Push them with /pm-push before switching to the $WANT_BRANCH branch."
+    G -C "$P" fetch --quiet origin "+refs/heads/$WANT_BRANCH:refs/remotes/origin/$WANT_BRANCH" >/dev/null 2>&1
+    git -C "$P" rev-parse --verify --quiet "refs/remotes/origin/$WANT_BRANCH" >/dev/null || fail "GitHub has no branch called $WANT_BRANCH in $SLUG."
+    if ! _out=$(git -C "$P" checkout --quiet -B "$WANT_BRANCH" --track "origin/$WANT_BRANCH" 2>&1); then explain "$_out" clone; exit 1; fi
   fi
 
   prepare_clone
@@ -306,9 +350,10 @@ cmd_connect() {
   if [ -n "$EMPTY" ]; then
     say "The repo is empty on GitHub. File something, then /pm-push creates its $BRANCH branch."
   else
-    say "Branch: $BRANCH"
+    say "Branch: $(branch_of)"
   fi
-  if [ "$(git -C "$P" config --get core.sparseCheckout)" = true ]; then say "Light copy: only pm/ and the top-level files are on this computer (the rest of the repo stays on GitHub)."; fi
+  if is_light_copy "$P"; then say "Light copy: only pm/, .claude/ and the top-level files are on this computer (the rest of the repo stays on GitHub)."; fi
+  if is_pmhub_project "$P"; then say "This project has PM Hub switched on in its settings: opening Claude Code in the folder connects it by itself."; fi
   describe_pm
   _all=$(gcm_accounts)
   if [ -n "$ACCOUNT" ]; then

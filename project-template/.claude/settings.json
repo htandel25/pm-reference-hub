@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "pm-reference-hub": {
+      "source": {
+        "source": "github",
+        "repo": "htandel25/pm-reference-hub"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "pm-hub@pm-reference-hub": true
+  }
+}

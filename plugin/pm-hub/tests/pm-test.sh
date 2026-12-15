@@ -122,6 +122,45 @@ out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/../agenda.txt"); expect
 out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/.git/x"); expect "copy into .git" "$out" ".git"
 out=$(CWD=$SITE pmsh text "$WORK/Kickoff Agenda.txt"); expect "text of a text file" "$out" "agenda"
 
+# ---------- a PM Hub project (its .claude/settings.json turns the plugin on): no /pm-connect needed ----------
+git init -q "$WORK/seed2" && (
+  cd "$WORK/seed2" && mkdir -p src pm .claude && printf 'code\n' > src/app.ts && printf '# PM\n' > pm/README.md &&
+  printf '{ "theme": "dark" }\n' > .claude/settings.json && git add -A && git commit -q -m seed &&
+  git checkout -q -b pm-hub-test && cp "$T/../../../project-template/.claude/settings.json" .claude/settings.json &&
+  git add -A && git commit -q -m "turn on PM Hub" && git checkout -q main &&
+  git clone -q --bare . "$WORK/github/acme/proj.git"
+)
+out=$(pmsh connect https://github.com/acme/proj --branch pm-hub-test --folder "$WORK/proj-light")
+expect "connect a branch" "$out" "Branch: pm-hub-test"
+expect "connect says switched on" "$out" "switched on in its settings"
+[ -f "$WORK/proj-light/.claude/settings.json" ] && [ ! -e "$WORK/proj-light/src" ] && ok || bad "light copy should have .claude/ and no src/"
+# Forget the connection: opening Claude Code in the folder must connect it by itself.
+rm -rf "$PM_HUB_DATA_DIR/claude-plugin"
+out=$(CWD="$WORK/proj-light" pmsh where)
+expect "auto-connect in a PM Hub project" "$out" "REPO=acme/proj"
+expect "auto-connect pushes to the opened branch" "$out" "BRANCH=pm-hub-test"
+grep -q "proj-light" "$PM_HUB_DATA_DIR/claude-plugin/projects" && ok || bad "auto-connect should remember the folder (that's what switches the guard on)"
+mkdir -p "$WORK/proj-light/pm/hub-test" && printf '# n\n' > "$WORK/proj-light/pm/hub-test/n.md"
+out=$(CWD="$WORK/proj-light/pm" pmsh push --message "Add n")
+expect "push to the opened branch" "$out" "Pushed to GitHub (pm-hub-test)"
+git --git-dir="$WORK/github/acme/proj.git" cat-file -e pm-hub-test:pm/hub-test/n.md && ok || bad "note should be on the pm-hub-test branch"
+git --git-dir="$WORK/github/acme/proj.git" cat-file -e main:pm/hub-test/n.md 2>/dev/null && bad "main must not get the note" || ok
+# The same project without the settings (its main branch): not a PM Hub project, so not connected by itself.
+rm -rf "$PM_HUB_DATA_DIR/claude-plugin"
+git clone -q --filter=blob:none --sparse "$WORK/github/acme/proj.git" "$WORK/proj-main" 2>/dev/null
+git -C "$WORK/proj-main" remote set-url origin https://github.com/acme/proj
+out=$(CWD="$WORK/proj-main" pmsh where); expect "no settings: not connected" "$out" "No PM Hub project is connected"
+# A developer's full copy with the settings: never switched on by itself.
+git clone -q -b pm-hub-test "$WORK/github/acme/proj.git" "$WORK/proj-full"
+git -C "$WORK/proj-full" remote set-url origin https://github.com/acme/proj
+out=$(CWD="$WORK/proj-full/src" pmsh where); expect "full copy is not auto-connected" "$out" "full copy of acme/proj"
+[ ! -s "$PM_HUB_DATA_DIR/claude-plugin/projects" ] && ok || bad "a full copy must not be remembered"
+# Reusing a copy and switching it to another branch.
+out=$(pmsh connect https://github.com/acme/proj --folder "$WORK/proj-main" --branch pm-hub-test)
+expect "reuse + switch branch" "$out" "Branch: pm-hub-test"
+[ -f "$WORK/proj-main/.claude/settings.json" ] && ok || bad "reused light copy should get .claude/"
+out=$(pmsh connect https://github.com/acme/proj --folder "$WORK/proj-main" --branch nope); expect "missing branch" "$out" "no branch called nope"
+
 # ---------- bad input ----------
 out=$(pmsh connect "not a link"); expect "bad link" "$out" "doesn't look like a GitHub repo link"
 out=$(pmsh connect https://github.com/acme/missing); expect "missing repo" "$out" "couldn't find that repo"
