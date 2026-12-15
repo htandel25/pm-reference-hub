@@ -70,11 +70,24 @@
     return $true
   }
 
+  # A release download link: from GitHub's API, or, when the API refuses (it allows 60 calls an hour
+  # per network, which shared office connections run out of), from the release page.
   function Latest-Asset($repo, $pattern) {
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $UserAgent
-    $asset = $rel.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
-    if (-not $asset) { Fail "Couldn't find a download for $repo matching $pattern." }
-    return $asset.browser_download_url
+    try {
+      $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest" -Headers $UserAgent
+      $asset = $rel.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
+      if ($asset) { return $asset.browser_download_url }
+    } catch { }
+    try {
+      $r = Invoke-WebRequest -Uri "https://github.com/$repo/releases/latest" -UseBasicParsing -MaximumRedirection 5 -Headers $UserAgent
+      $tag = ($r.BaseResponse.ResponseUri.AbsoluteUri -replace '.*/tag/', '')
+      $page = (Invoke-WebRequest -Uri "https://github.com/$repo/releases/expanded_assets/$tag" -UseBasicParsing -Headers $UserAgent).Content
+      foreach ($m in [regex]::Matches($page, 'href="(/[^"]*/releases/download/[^"]*)"')) {
+        $link = $m.Groups[1].Value
+        if (($link -split '/')[-1] -match $pattern) { return "https://github.com$link" }
+      }
+    } catch { }
+    Fail "Couldn't find a download for $repo matching $pattern."
   }
 
   function Download($url, $file) {
@@ -222,6 +235,24 @@
     if ($claudeExe) { try { $st = (& $claudeExe.FullName auth status) -join "`n" | ConvertFrom-Json } catch { $st = $null } }
     if ($st -and $st.loggedIn) { Ok 'Signed in to Claude' }
     else { Write-Host '  !   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.' -ForegroundColor Yellow }
+
+    # --- PM Hub's commands in Claude Code (/pm-connect, /pm-status, /pm-push) ---
+    # Only when the claude command is installed; never stops the install. Safe to repeat.
+    if (Get-Command claude -ErrorAction SilentlyContinue) {
+      Step 'Adding PM Hub to Claude Code'
+      $market = if ($ref -eq 'main') { $Repo } else { "https://github.com/$Repo.git#$ref" }
+      $added = $false
+      try {
+        $ErrorActionPreference = 'Continue'
+        & claude plugin marketplace add $market 2>&1 | Out-Null
+        & claude plugin marketplace update pm-reference-hub 2>&1 | Out-Null
+        & claude plugin install pm-hub@pm-reference-hub 2>&1 | Out-Null
+        $added = ($LASTEXITCODE -eq 0)
+        & claude plugin update pm-hub@pm-reference-hub 2>&1 | Out-Null
+      } catch { $added = $false } finally { $ErrorActionPreference = 'Stop' }
+      if ($added) { Ok 'Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)' }
+      else { Say 'Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them.' }
+    }
 
     # Launcher: starts PM Hub without a console window and opens it in the browser
     # (or just opens it if it's already running).

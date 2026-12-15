@@ -2,7 +2,7 @@
 
 A single web page that lets a project manager add reference material to a project's GitHub repo without using Git. Files, text notes and links are committed straight into the repo's `pm/` folder (or a subfolder you choose), so the delivery team and any AI agents working in the repo can find them.
 
-**PM Hub**, the chat app for PMs, lives in [`app/`](app). The site's home page (`index.html`) is the PM Hub download page, with one-line installers ([`install.ps1`](install.ps1), [`install.sh`](install.sh)), a [Claude Code install prompt](docs/install-prompt.md), and the [PM Hub plugin for Claude Code](#pm-hub-inside-claude-the-claude-code-plugin).
+**PM Hub**, the chat app for PMs, lives in [`app/`](app). The site's home page (`index.html`) is the PM Hub download page, with one-line installers ([`install.ps1`](install.ps1), [`install.sh`](install.sh)), and a [Claude Code install prompt](docs/install-prompt.md) that also adds [PM Hub's commands to Claude Code](#pm-hubs-commands-in-claude-code-the-plugin).
 
 Upload page: https://htandel25.github.io/pm-reference-hub/upload.html
 
@@ -67,20 +67,22 @@ Full steps, troubleshooting, and the narrower GitHub App alternative: [docs/SIGN
 
 The page is served by GitHub Pages from the `main` branch root of this repo. To run it anywhere else, open `upload.html` in a browser or host the file on any static host.
 
-## PM Hub inside Claude (the Claude Code plugin)
+## PM Hub's commands in Claude Code (the plugin)
 
-PMs who already use Claude (the **Code** tab in the Claude desktop app, or the `claude` command) can file references from inside Claude, with nothing else to install. The plugin lives in [`plugin/pm-hub`](plugin/pm-hub); this repo is also its marketplace ([`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json)).
+Setting PM Hub up also adds it to Claude Code itself, so a PM who uses Claude Code (the **Code** tab in the Claude desktop app, or the `claude` command) can file references from there as well as from the app. There is no separate route: the [Claude Code install prompt](docs/install-prompt.md) installs the app and adds the PM Hub plugin, and the one-line installers add the plugin quietly when they find the `claude` command. The plugin lives in [`plugin/pm-hub`](plugin/pm-hub); this repo is also its marketplace ([`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json)).
 
-Install, typed into Claude one line at a time:
+What the prompt and the installers run (safe to repeat):
 
 ```
-/plugin marketplace add htandel25/pm-reference-hub
-/plugin install pm-hub@pm-reference-hub
+claude plugin marketplace add htandel25/pm-reference-hub
+claude plugin marketplace update pm-reference-hub
+claude plugin install pm-hub@pm-reference-hub
+claude plugin update pm-hub@pm-reference-hub
 ```
 
-(Until the plugin is on `main`: `/plugin marketplace add https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app`.)
+(Inside Claude the same lines work with `/plugin` in place of `claude plugin`. To try an unmerged branch, add the marketplace with `claude plugin marketplace add "https://github.com/htandel25/pm-reference-hub.git#<branch>"`.)
 
-Then, in a new chat:
+Then, in a new Claude Code chat:
 
 | Type | What happens |
 | --- | --- |
