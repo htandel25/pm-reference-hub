@@ -48,9 +48,18 @@ node_ok() {
 }
 brew_ok() { [ "$PORTABLE" != "1" ] && have brew; }
 download() { say "Downloading $(basename "$1")..."; curl -fsSL --retry 3 -o "$2" "$1" || fail "Couldn't download $1. Check your internet connection."; }
+# A release download link: from GitHub's API, or, when the API refuses (it allows 60 calls an hour
+# per network, which shared office connections and CI runners run out of), from the release page.
 latest_asset() {
-  curl -fsSL -H 'User-Agent: pm-hub-installer' "https://api.github.com/repos/$1/releases/latest" |
-    grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/' | grep -E "$2" | head -n 1
+  local url tag
+  url="$(curl -fsSL -H 'User-Agent: pm-hub-installer' "https://api.github.com/repos/$1/releases/latest" 2>/dev/null |
+    grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"\(https[^"]*\)"/\1/' | grep -E "$2" | head -n 1)"
+  if [ -z "$url" ]; then
+    tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest" 2>/dev/null | sed 's#.*/tag/##')"
+    [ -n "$tag" ] && url="$(curl -fsSL "https://github.com/$1/releases/expanded_assets/$tag" 2>/dev/null |
+      grep -o 'href="/[^"]*/releases/download/[^"]*"' | sed 's#href="#https://github.com#; s#"$##' | grep -E "$2" | head -n 1)"
+  fi
+  printf '%s\n' "$url"
 }
 
 printf '\nPM Hub installer\n'
@@ -131,6 +140,17 @@ rm -rf "$TMP"
 CLAUDE_BIN="$(find "$ROOT/app/node_modules/@anthropic-ai" -path '*claude-agent-sdk-darwin-*/claude' -type f 2>/dev/null | head -n 1)"
 if [ -n "$CLAUDE_BIN" ] && "$CLAUDE_BIN" auth status 2>/dev/null | grep -q '"loggedIn": *true'; then ok "Signed in to Claude"
 else printf '  \033[33m!   Not signed in to Claude yet. PM Hub shows a "Sign in to Claude" button when it opens.\033[0m\n'; fi
+
+# --- PM Hub's commands in Claude Code (/pm-connect, /pm-status, /pm-push) ---
+# Only when the claude command is installed; never stops the install. Safe to repeat.
+if have claude; then
+  step "Adding PM Hub to Claude Code"
+  if [ "$REF" = main ]; then MARKET="$REPO"; else MARKET="https://github.com/$REPO.git#$REF"; fi
+  claude plugin marketplace add "$MARKET" >/dev/null 2>&1
+  claude plugin marketplace update pm-reference-hub >/dev/null 2>&1
+  if claude plugin install pm-hub@pm-reference-hub >/dev/null 2>&1 && { claude plugin update pm-hub@pm-reference-hub >/dev/null 2>&1; true; }; then ok "Claude Code now has /pm-connect, /pm-status and /pm-push (start a new Claude Code chat to use them)"
+  else say "Skipped: Claude Code could not add the PM Hub commands. The PM Hub app works without them."; fi
+fi
 
 # Launcher script: starts PM Hub in the background and opens it (or just opens it if it's already running).
 LAUNCH="$ROOT/pm-hub.sh"

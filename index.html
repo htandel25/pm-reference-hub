@@ -101,11 +101,13 @@
   .quick-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--cobalt); }
   .quick-pane { padding: 16px; }
   .quick-pane > p { margin: 0 0 8px; }
-  .plugin-steps { margin: 8px 0; padding-left: 24px; }
-  .plugin-steps li { margin: 0 0 8px; }
 
   .copybox { display: flex; align-items: stretch; background: var(--code-bg); color: var(--code-ink); margin: 8px 0 8px; border-left: 4px solid var(--cobalt); }
   .copybox pre { margin: 0; padding: 16px; flex: 1; min-width: 0; overflow-x: auto; font: 14px/24px var(--mono); white-space: pre; }
+  .project-open { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .project-open h3 { margin: 0 0 8px; }
+  .repo-field { display: block; margin: 8px 0; font-weight: 600; }
+  .repo-field input { display: block; margin-top: 4px; width: 100%; max-width: 420px; padding: 8px 10px; font: 15px var(--mono); border: 1px solid var(--line); }
   .copybox.wrap pre { white-space: pre-wrap; max-height: 320px; overflow-y: auto; }
   .copy { flex: none; align-self: flex-start; margin: 8px; min-height: 40px; padding: 8px 16px; border: 1px solid var(--hztl-400); background: transparent;
     color: var(--hztl-white); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
@@ -189,7 +191,6 @@
       <div class="quick-tabs" role="tablist" aria-label="How to install">
         <button type="button" role="tab" id="qt-run" aria-controls="qp-run" aria-selected="true">Quick start</button>
         <button type="button" role="tab" id="qt-claude" aria-controls="qp-claude" aria-selected="false">Or paste this into Claude Code</button>
-        <button type="button" role="tab" id="qt-plugin" aria-controls="qp-plugin" aria-selected="false">Use it inside Claude</button>
       </div>
       <div class="quick-pane" id="qp-run" role="tabpanel" aria-labelledby="qt-run">
         <div data-for="win">
@@ -200,10 +201,18 @@
           <p>Open <b>Terminal</b> (press <kbd>⌘ Space</kbd>, type <b>Terminal</b>, press <kbd>Return</kbd>), paste this line and press <kbd>Return</kbd>:</p>
           <div class="copybox"><pre id="line-mac">curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash</pre><button class="copy" data-copy="line-mac" type="button">Copy</button></div>
         </div>
-        <p class="muted">Until PM Hub is on <code>main</code>, use <code>refs/heads/htandel25/pm-chat-app</code> in place of <code>main</code> in this line.</p>
+        <p class="muted">If Claude Code is on your computer, the installer also adds PM Hub's commands to it (<code>/pm-connect</code>, <code>/pm-status</code>, <code>/pm-push</code>).</p>
+        <div class="project-open">
+          <h3>Your project, straight in Claude Code</h3>
+          <p>If your developers have switched PM Hub on for your project, one line downloads just its <code>pm/</code> folder (or reuses your copy) and opens Claude Code there, with PM Hub ready: no <code>/pm-connect</code>. The first time, Claude Code asks if you trust the folder: choose <b>Yes</b>.</p>
+          <label class="repo-field">Your project's GitHub repo <input type="text" class="open-repo" placeholder="your-org/your-repo" spellcheck="false" autocomplete="off"></label>
+          <div data-for="win"><div class="copybox"><pre id="open-win" data-open="win">$env:PMHUB_REPO='your-org/your-repo'; irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.ps1 | iex</pre><button class="copy" data-copy="open-win" type="button">Copy</button></div><p class="muted">Paste it into <b>PowerShell</b>. Run it again any time to bring in what's new.</p></div>
+          <div data-for="mac" hidden><div class="copybox"><pre id="open-mac" data-open="mac">curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.sh | bash -s your-org/your-repo</pre><button class="copy" data-copy="open-mac" type="button">Copy</button></div><p class="muted">Paste it into <b>Terminal</b>. Run it again any time to bring in what's new.</p></div>
+          <p class="muted">Developers: add one small settings file to the project once (it switches PM Hub on for everyone who opens it). <a href="https://github.com/htandel25/pm-reference-hub/tree/main/project-template">How to add it</a>. Projects without it still work: open Claude Code and type <code>/pm-connect</code> with the project's link.</p>
+        </div>
       </div>
       <div class="quick-pane" id="qp-claude" role="tabpanel" aria-labelledby="qt-claude" hidden>
-        <p>Already use Claude Code? Paste this prompt into it. It runs the right install line for your computer, fixes anything that goes wrong, checks your Claude sign-in, and opens PM Hub.</p>
+        <p>Already use Claude Code (the <b>Code</b> tab in the Claude desktop app, or the <code>claude</code> command)? Paste this prompt into it. It runs the right install line for your computer, fixes anything that goes wrong, checks your Claude sign-in, opens PM Hub, and adds PM Hub to Claude Code itself, so you can file references from either place.</p>
         <div class="copybox wrap"><pre id="install-prompt">Install and open PM Hub for me. Go step by step, tell me in one short line what you're doing, and if a step fails, fix it before moving on. Only change things inside the PM Hub folder, apart from installing missing tools and creating the PM Hub shortcut.
 
 1. Work out whether I'm on Windows or macOS.
@@ -213,25 +222,29 @@
      irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.ps1 | iex
    - macOS: run this in a shell:
      curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/install.sh | bash
-   If that address gives &quot;404 Not Found&quot;, PM Hub isn't on main yet: use the same line with main replaced by refs/heads/htandel25/pm-chat-app.
    Read the installer's output. If it ends with &quot;PM Hub couldn't be installed&quot;, fix the cause it names (for example, install the missing tool yourself with winget on Windows or Homebrew on macOS) and run the same line again. A line saying I'm not signed in to Claude is only a warning.
 
 3. Claude: run `claude auth status`. PM Hub uses my Claude subscription through the same sign-in as Claude Code. If I'm not signed in, tell me to type /login here and finish signing in, then continue. (PM Hub also has its own &quot;Sign in to Claude&quot; button.)
 
-4. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with &quot;pm-hub&quot;. If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe &quot;%LOCALAPPDATA%\PMHub\PM Hub.vbs&quot;; macOS: open &quot;$HOME/Applications/PM Hub.app&quot;), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
+4. Add PM Hub's commands to Claude Code, so I can also file references from here (/pm-connect, /pm-status, /pm-push). The installer may have done this already; these lines are safe to repeat:
+     claude plugin marketplace add htandel25/pm-reference-hub
+     claude plugin marketplace update pm-reference-hub
+     claude plugin install pm-hub@pm-reference-hub
+     claude plugin update pm-hub@pm-reference-hub
+   Then run claude plugin list and check that pm-hub@pm-reference-hub is there and enabled. If the claude command isn't available, tell me to type the same lines here myself with /plugin in place of claude plugin.
 
-5. Finish with three short lines: where PM Hub is installed, how to open it next time (the first time I add a project, PM Hub asks me to sign in to GitHub in my browser), and that running this prompt again updates it.</pre><button class="copy" data-copy="install-prompt" type="button">Copy prompt</button></div>
-      </div>
-      <div class="quick-pane" id="qp-plugin" role="tabpanel" aria-labelledby="qt-plugin" hidden>
-        <p>Already use Claude for coding (the <b>Code</b> tab in the Claude desktop app, or the <code>claude</code> command)? Add PM Hub to it and file references without leaving Claude: nothing else to install. Type these two lines into Claude, one at a time:</p>
-        <div class="copybox"><pre id="plugin-lines">/plugin marketplace add htandel25/pm-reference-hub
-/plugin install pm-hub@pm-reference-hub</pre><button class="copy" data-copy="plugin-lines" type="button">Copy</button></div>
-        <ol class="plugin-steps">
-          <li>Start a new chat and type <code>/pm-connect</code> with your project's GitHub link, for example <code>/pm-connect https://github.com/acme/website</code>. Claude downloads just the <code>pm/</code> folder. The first time, GitHub opens in your browser: click <b>Authorize</b>.</li>
-          <li>Drag in a brief, paste meeting notes or a link, and say <b>file this</b>. Claude keeps the original, writes a summary next to it and updates <code>pm/INDEX.md</code>. It can only write inside <code>pm/</code>.</li>
-          <li><code>/pm-status</code> shows what isn't on GitHub yet; <code>/pm-push</code> saves it.</li>
-        </ol>
-        <p class="muted">Needs Git (on Windows, Git for Windows; on a Mac, Apple's command line tools). Until PM Hub is on <code>main</code>, use <code>/plugin marketplace add https://github.com/htandel25/pm-reference-hub.git#htandel25/pm-chat-app</code> as the first line.</p>
+5. Check that PM Hub is running: http://127.0.0.1:4823/api/health should answer with &quot;pm-hub&quot;. If it doesn't, start it with the PM Hub shortcut (Windows: run wscript.exe &quot;%LOCALAPPDATA%\PMHub\PM Hub.vbs&quot;; macOS: open &quot;$HOME/Applications/PM Hub.app&quot;), wait a few seconds and check again. Then open http://127.0.0.1:4823 in my browser.
+
+6. Finish with four short lines: where PM Hub is installed; how to open it next time (the first time I add a project, PM Hub asks me to sign in to GitHub in my browser); that in a new Claude Code chat I can type /pm-connect and my project's GitHub link, then drop in files or notes and say &quot;file this&quot;, with /pm-status and /pm-push to check and save; and that running this prompt again updates both.</pre><button class="copy" data-copy="install-prompt" type="button">Copy prompt</button></div>
+        <p class="muted">Afterwards, in a new Claude Code chat, type <code>/pm-connect</code> and your project's GitHub link. Then drop in files, notes or links and say <b>file this</b>; <code>/pm-status</code> shows what isn't on GitHub yet and <code>/pm-push</code> saves it. Claude can only write inside <code>pm/</code>.</p>
+        <div class="project-open">
+          <h3>Your project, straight in Claude Code</h3>
+          <p>If your developers have switched PM Hub on for your project, one line downloads just its <code>pm/</code> folder (or reuses your copy) and opens Claude Code there, with PM Hub ready: no <code>/pm-connect</code>. The first time, Claude Code asks if you trust the folder: choose <b>Yes</b>.</p>
+          <label class="repo-field">Your project's GitHub repo <input type="text" class="open-repo" placeholder="your-org/your-repo" spellcheck="false" autocomplete="off"></label>
+          <div data-for="win"><div class="copybox"><pre id="open-win-2" data-open="win">$env:PMHUB_REPO='your-org/your-repo'; irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.ps1 | iex</pre><button class="copy" data-copy="open-win-2" type="button">Copy</button></div><p class="muted">Paste it into <b>PowerShell</b>. Run it again any time to bring in what's new.</p></div>
+          <div data-for="mac" hidden><div class="copybox"><pre id="open-mac-2" data-open="mac">curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.sh | bash -s your-org/your-repo</pre><button class="copy" data-copy="open-mac-2" type="button">Copy</button></div><p class="muted">Paste it into <b>Terminal</b>. Run it again any time to bring in what's new.</p></div>
+          <p class="muted">Developers: add one small settings file to the project once (it switches PM Hub on for everyone who opens it). <a href="https://github.com/htandel25/pm-reference-hub/tree/main/project-template">How to add it</a>. Projects without it still work: open Claude Code and type <code>/pm-connect</code> with the project's link.</p>
+        </div>
       </div>
     </div>
 
@@ -327,6 +340,25 @@
       var d = document.getElementById('instructions');
       d.open = true;
       d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    // ---------- the project line: fill in the repo the PM types ----------
+    var openInputs = document.querySelectorAll('.open-repo');
+    function setRepo(value) {
+      var repo = (value || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/^git@github\.com:/, '').replace(/[?#].*$/, '').replace(/\.git\/?$/, '');
+      var m = repo.match(/^([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(\.git)?(\/.*)?$/);
+      repo = m ? m[1] : 'your-org/your-repo';
+      document.querySelectorAll('pre[data-open]').forEach(function (pre) {
+        pre.textContent = pre.getAttribute('data-open') === 'win'
+          ? "$env:PMHUB_REPO='" + repo + "'; irm https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.ps1 | iex"
+          : 'curl -fsSL https://raw.githubusercontent.com/htandel25/pm-reference-hub/main/open.sh | bash -s ' + repo;
+      });
+    }
+    openInputs.forEach(function (input) {
+      input.addEventListener('input', function () {
+        openInputs.forEach(function (o) { if (o !== input) o.value = input.value; });
+        setRepo(input.value);
+      });
     });
 
     // ---------- copy buttons ----------
