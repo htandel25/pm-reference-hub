@@ -21,6 +21,15 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - `fileReference` resolves the project folder with realpath first: the guard returns resolved paths, so repo-relative paths were wrong when the folder was reached through a short name (Windows `RUNNER~1`) or a link (macOS `/var`).
 - PMs install `pm-hub.mcpb`, which Claude for Windows and macOS runs with its own bundled Node.js; only Git is needed. On this machine the Microsoft Store Claude keeps its config in `%LOCALAPPDATA%\Claude-Data\claude_*\claude_desktop_config.json`, which `npm run desktop-config` looks for.
 
+## Project Context connector (context-mcp/)
+
+- Self-contained like `mcp/`: it never imports `../app` or `../mcp`. `npm run sync` (in context-mcp/) copies the app's git, guard, index and store modules and `mcp/src/filing.ts`, and `test/core-copy.test.ts` fails while they differ. Never edit the copies by hand.
+- The copies have exactly one declared change, in `scripts/sync-from-app.mjs`: `PM_ROOT` in pmPaths.ts becomes `let` with `setPmRoot()` (plus the pull request body in git.ts naming it). ES module live bindings make the guard, the sparse clone and `pushToGitHub`'s staging follow the context root. `Connector.current()` and `connect()` call `setPmRoot`; anything new that touches the repo must go through them first. Sync throws if a patch stops matching, so a renamed constant can't silently leave the connector writing to `pm/`.
+- Its data folder is `%APPDATA%\project-context`, not `pm-hub`: a PM Hub light copy has only `pm/` checked out. Reconnecting with another root runs `git sparse-checkout add`.
+- `src/folders.ts` is the one table for folders, required sections and roles. The rules text Claude gets and the quality checks both read it; `test/quality.test.ts` checks they agree.
+- The quality filter lives in the server so a chat can't talk past it. Secrets, worth keeping and completeness are never overridable; duplicates and replacing an entry need `go_ahead` (the person's words, recorded in the entry); related entries need `related_checked` or `supersedes`. Contradiction can't be judged in code, so the server forces Claude to read same-topic entries first.
+- Roles are self-declared: a guardrail against misfiling, not access control. Real permissions are GitHub's (push access, branch protection, CODEOWNERS).
+
 ## Testing on a real repo
 
 End-to-end tests go to ai-agent-hztl/ta-horizontal, only into `pm/hub-test/`, and the PM Hub settings file only on a test branch (never its main). Use `PMHUB_FOLDER` to keep a separate copy so the shared one in `%APPDATA%\pm-hub\projects` isn't switched to another branch, and pin `PMHUB_REF` and the open.ps1 URL to a commit SHA: raw.githubusercontent.com caches a branch for minutes.

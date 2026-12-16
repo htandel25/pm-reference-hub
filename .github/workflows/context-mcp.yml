@@ -1,0 +1,45 @@
+name: Project Context connector (MCP)
+
+# The connector carries copies of the app's git, guard and INDEX.md code and the PM Hub connector's filing.ts, so it is
+# tested whenever either changes; a drift test fails if the copies differ. The packed Claude Desktop Extension is kept as a build artifact.
+
+on:
+  pull_request:
+    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', '.github/workflows/context-mcp.yml']
+  push:
+    branches: [main]
+    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', '.github/workflows/context-mcp.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: context-mcp/package-lock.json
+      # context-mcp/ is self-contained: only its own packages (test/core-copy.test.ts checks its copies)
+      - run: npm ci
+        working-directory: context-mcp
+      - run: npm run typecheck
+        working-directory: context-mcp
+      # pack first: the tests also drive the built bundle over stdio, as Claude does
+      - run: npm run pack
+        working-directory: context-mcp
+      - run: npm test
+        working-directory: context-mcp
+      - if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-context-mcpb
+          path: context-mcp/dist/project-context.mcpb

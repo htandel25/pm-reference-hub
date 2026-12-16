@@ -1,0 +1,44 @@
+{
+  "manifest_version": "0.3",
+  "name": "project-context",
+  "display_name": "Project Context",
+  "version": "0.1.0",
+  "description": "Read and add to your project's shared context in GitHub (decisions, how-tos, glossary, components, mistakes, QA findings, rules) from Claude.",
+  "long_description": "Project Context connects Claude to the project-context folder of a project's GitHub repo: the team's shared memory. Ask questions and get answers with sources; add decisions, how-tos, glossary terms, components, mistakes, patterns, QA findings and rules. Each role adds only to its own folders, and every entry passes a quality filter first: no secrets, worth keeping, complete, not a duplicate, no contradiction. Nothing outside the context folder is ever written or pushed. It uses Git and your own GitHub sign-in (Git Credential Manager, in the browser); it never asks for a token. Install Git with the installer first: https://htandel25.github.io/pm-reference-hub/",
+  "author": { "name": "PM Reference Hub", "url": "https://github.com/htandel25/pm-reference-hub" },
+  "repository": { "type": "git", "url": "https://github.com/htandel25/pm-reference-hub" },
+  "homepage": "https://htandel25.github.io/pm-reference-hub/",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.mjs"]
+    }
+  },
+  "tools": [
+    { "name": "pc_connect", "description": "Connect a project's GitHub repo and set your role." },
+    { "name": "pc_add", "description": "Add an entry to a project-context folder, after the quality filter." },
+    { "name": "pc_check", "description": "Run the quality filter on an entry without adding it." },
+    { "name": "pc_search", "description": "List or search the project context." },
+    { "name": "pc_read", "description": "Read an entry or document." },
+    { "name": "pc_discard", "description": "Take back an entry that isn't pushed yet." },
+    { "name": "pc_recent", "description": "What changed in the project context lately." },
+    { "name": "pc_status", "description": "What isn't on GitHub yet." },
+    { "name": "pc_push", "description": "Commit the context folder only and push." }
+  ],
+  "prompts": [
+    { "name": "pc-ask", "description": "Answer a question from the project context, with sources.", "arguments": ["question"], "text": "Answer from the project context only: ${arguments.question}" },
+    { "name": "pc-fsd", "description": "Draft a functional spec from the project context.", "arguments": ["feature"], "text": "Draft an FSD for ${arguments.feature} from the project context." },
+    { "name": "pc-tracker", "description": "Digest of what changed in the project context.", "arguments": ["days"], "text": "Digest the project context changes of the last ${arguments.days} days." },
+    { "name": "pc-plan", "description": "Plan work respecting recorded decisions, rules and mistakes.", "arguments": ["work"], "text": "Plan ${arguments.work} from the project context." },
+    { "name": "pc-rules", "description": "Folders, roles and the quality filter.", "text": "Use the project context rules." }
+  ],
+  "keywords": ["project context", "github", "knowledge", "decisions", "team"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["win32", "darwin"],
+    "runtimes": { "node": ">=20.11.0" }
+  }
+}
