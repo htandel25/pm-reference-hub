@@ -127,3 +127,9 @@ How it fits together:
 [`mcp/`](mcp) is a local MCP server ("PM Hub connector") for the normal Claude desktop app chat, and Claude Code. It has the same tools as the plugin: `pm_connect`, `pm_file`, `pm_status`, `pm_push`, `pm_list` and `pm_read`. It follows the same filing rules (`shared/filing-rules.md`) and the same `pm/`-only guard, enforced in the server, and it uses the app's own git and GitHub sign-in code. A PM installs it by double-clicking `pm-hub.mcpb`. Claude runs it with the Node.js it ships with, so the only thing the PM needs is Git, which the installers already set up.
 
 How to build it, try it locally and install it: [mcp/README.md](mcp/README.md).
+
+## Project context for the whole team (the starter-kit connector)
+
+[`context-mcp/`](context-mcp) is built the same way as the PM Hub connector, for every role on a project: PM, BA, strategy, content, dev lead, developers and QA. Everyone reads and adds to one `project-context/` folder in the project repo (project, decisions, how-to, glossary, components, mistakes, patterns, qa-findings, rules), from the Claude desktop chat or Claude Code. Each role adds only to its own folders, and a quality filter in the server refuses entries that contain secrets, are too thin or incomplete, duplicate an existing entry, or skip a related entry that might contradict them. The role skills (`pc-ask`, `pc-fsd`, `pc-tracker`, `pc-plan`) come with it as prompts. Install by double-clicking `project-context.mcpb`.
+
+How to build, install and test it: [context-mcp/SETUP.md](context-mcp/SETUP.md).
