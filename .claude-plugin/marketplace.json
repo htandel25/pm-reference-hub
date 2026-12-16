@@ -6,7 +6,7 @@
     {
       "name": "pm-hub",
       "source": "./plugin/pm-hub",
-      "description": "File briefs, SOWs, meeting notes, emails and links into pm/ by talking to Claude; /pm-connect, /pm-status, /pm-push."
+      "description": "PMs file briefs, SOWs, meeting notes, emails and links into pm/ (/pm-file); pre-sales file RFPs, proposals and estimates into presales/ (/presales-file). Pushed to GitHub straight away."
     }
   ]
 }

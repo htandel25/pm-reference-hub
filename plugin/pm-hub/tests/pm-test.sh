@@ -117,10 +117,33 @@ expect "copy into pm/" "$out" "Saved pm/hub-test/meetings/2026-12-11-kickoff-age
 [ -f "$WORK/Kickoff Agenda.txt" ] && ok || bad "copy must keep the original"
 out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "$SITE/pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt")
 expect "copy never overwrites" "$out" "2026-12-11-kickoff-agenda-2.txt"
-out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "src/agenda.txt"); expect "copy outside pm/" "$out" "only files into the project's pm/ folder"
-out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/../agenda.txt"); expect "copy dot-dot" "$out" "only files into the project's pm/ folder"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "src/agenda.txt"); expect "copy outside pm/" "$out" "only files into the project's pm/ and presales/ folders"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/../agenda.txt"); expect "copy dot-dot" "$out" "only files into the project's pm/ and presales/ folders"
 out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "pm/.git/x"); expect "copy into .git" "$out" ".git"
 out=$(CWD=$SITE pmsh text "$WORK/Kickoff Agenda.txt"); expect "text of a text file" "$out" "agenda"
+
+# ---------- pre-sales: presales/ is filed and pushed the same way, nothing else ----------
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "presales/rfps/2026-12-11-rfp.txt")
+expect "copy into presales/" "$out" "Saved presales/rfps/2026-12-11-rfp.txt"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "presales/../src/x.txt"); expect "copy out of presales/" "$out" "only files into the project's pm/ and presales/ folders"
+out=$(CWD=$SITE pmsh copy "$WORK/Kickoff Agenda.txt" "presales"); expect "presales/ itself is not a file" "$out" "only files into"
+printf '# RFP summary\n' > "$SITE/presales/rfps/2026-12-11-rfp.md"
+printf 'code change\n' > "$SITE/README.md"
+out=$(CWD=$SITE pmsh status)
+expect "status lists presales" "$out" "new: *presales/rfps/2026-12-11-rfp.md"
+expect "status lists pm too" "$out" "new: *pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt"
+out=$(CWD=$SITE pmsh where)
+expect "where gives the presales folder" "$out" "PRESALES_DIR="
+out=$(CWD=$SITE pmsh push --message "File the RFP and the agenda")
+expect "push presales and pm" "$out" "Pushed to GitHub (main)"
+changed=$(git --git-dir="$WORK/github/acme/site.git" show --name-only --format= main | sort | tr '\n' ' ')
+expect "presales pushed" "$changed" "presales/rfps/2026-12-11-rfp.txt"
+expect "pm pushed in the same commit" "$changed" "pm/hub-test/meetings/2026-12-11-kickoff-agenda.txt"
+case "$changed" in *README*) bad "README outside the team folders was pushed" ;; *) ok ;; esac
+grep -q -x -F "presales/INDEX.md merge=union" "$SITE/.git/info/attributes" && ok || bad "presales INDEX.md should merge line by line"
+out=$(CWD=$SITE pmsh push --message "Only presales")
+expect "nothing more to push" "$out" "Nothing to push"
+git -C "$SITE" checkout -q -- README.md
 
 # ---------- a PM Hub project (its .claude/settings.json turns the plugin on): no /pm-connect needed ----------
 git init -q "$WORK/seed2" && (
@@ -165,6 +188,7 @@ expect "connect through git alias" "$out" "Branch: pm-hub-test"
 out=$(pmsh connect https://github.com/acme/proj --folder "$WORK/proj-main" --branch pm-hub-test)
 expect "reuse + switch branch" "$out" "Branch: pm-hub-test"
 [ -f "$WORK/proj-main/.claude/settings.json" ] && ok || bad "reused light copy should get .claude/"
+git -C "$WORK/proj-main" sparse-checkout list | grep -q -x presales && ok || bad "a light copy made before pre-sales should get presales/ when reused"
 out=$(pmsh connect https://github.com/acme/proj --folder "$WORK/proj-main" --branch nope); expect "missing branch" "$out" "no branch called nope"
 
 # ---------- bad input ----------

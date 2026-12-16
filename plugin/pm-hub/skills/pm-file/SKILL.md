@@ -1,6 +1,7 @@
 ---
 name: pm-file
-description: File project references into the PM Hub project's pm/ folder, and answer questions from what is filed there. Use when the PM says "file this", "save this", "add this to pm", drags or drops in files (PDF, Word, email, spreadsheet, screenshot), pastes meeting notes, a decision or a link to keep, or asks what was decided, agreed, sent or filed.
+description: File project references into the PM Hub project's pm/ folder and push them to GitHub straight away, and answer questions from what is filed there. Use when the PM says "file this", "save this", "add this to pm", drags or drops in files (PDF, Word, email, spreadsheet, screenshot), pastes meeting notes, a decision or a link to keep, or asks what was decided, agreed, sent or filed.
+argument-hint: "[what to file, or a question]"
 allowed-tools: Read Glob Grep Write Edit Bash(sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *) Bash(ls *) PowerShell(git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" *)
 ---
 # PM Hub: filing references
@@ -56,7 +57,17 @@ You may read the rest of the repo for context, but only ever write inside pm/. (
 
   Then add one row per reference with the Edit tool, newest first, keeping every other row as it is: `| 2026-12-09 | [Kickoff meeting](meetings/2026-12-09-kickoff-meeting.md) | meetings | <ADDED_BY> | One line. |`. The link is relative to the folder that holds INDEX.md, with spaces written as `%20`; write `|` inside text as `\|`. A row whose link is already there gets updated, not repeated.
 - **Answering questions**: search pm/ with Grep, Glob and Read.
-- **Saving to GitHub** is the PM's step: never run git, and never push. When you've filed something, end with one short line: "Check it with `/pm-status` and save it to GitHub with `/pm-push` when you're ready."
+- **Saving to GitHub happens straight away**: right after filing, without asking, push with one Bash command (10-minute timeout: GitHub may ask the PM to sign in in the browser). No quotes, backticks or `$` in the message; the script only ever pushes pm/ and presales/:
+
+  ```
+  sh "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" push --message-stdin <<'MSG'
+  <subject under 70 characters, e.g. Add kickoff meeting notes>
+
+  - <one short line per file added or changed>
+  MSG
+  ```
+
+  Then give the commit link (`COMMIT=`). In PowerShell pass `--message "<subject>"` instead (plain words, no quotes or symbols). If GitHub protects the branch, pass on the pull request link. If the push fails, say what the script said in plain words: the files are safe on this computer and `/pm-push` tries again. Never run git yourself.
 - A guard stops any write outside pm/, git commands that change anything, and shell commands it can't check. If something is blocked, don't look for a way around it: do it with the Write and Edit tools inside pm/, or tell the PM what you couldn't do.
 
 If you have no Bash tool (Windows without Git Bash, where Claude Code uses PowerShell), run the same script through git instead: `git -c 'alias.pmhub=!sh' pmhub "${CLAUDE_PLUGIN_ROOT}/scripts/pm.sh" <command>`, with nothing else on the line.

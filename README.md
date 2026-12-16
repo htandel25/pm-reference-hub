@@ -86,10 +86,12 @@ Then, in a new Claude Code chat:
 
 | Type | What happens |
 | --- | --- |
-| `/pm-connect https://github.com/acme/website` | Downloads a light copy of the repo with only `pm/` and the top-level files (a multi-GB repo takes seconds to minutes), or reuses one already on the computer, including the PM Hub app's copy in `%APPDATA%\pm-hub\projects` (`~/Library/Application Support/pm-hub/projects` on a Mac). Works with empty repos too. With several GitHub accounts signed in, it uses the one that can see the repo (or `--account <login>`). |
+| `/pm-connect https://github.com/acme/website` | Downloads a light copy of the repo with only `pm/`, `presales/`, `.claude/` and the top-level files (a multi-GB repo takes seconds to minutes), or reuses one already on the computer, including the PM Hub app's copy in `%APPDATA%\pm-hub\projects` (`~/Library/Application Support/pm-hub/projects` on a Mac). Works with empty repos too. With several GitHub accounts signed in, it uses the one that can see the repo (or `--account <login>`). |
 | "file this", dragging files in, pasting notes or a link | Claude keeps the original, writes a summary next to it (Key points, Decisions, Action items, Dates and deadlines, Open questions), files it in the right folder and updates `pm/INDEX.md`. "Use pm/hub-test" makes that subfolder the root. Questions such as "what did we decide about the footer?" are answered from `pm/` with links. |
-| `/pm-status` | What changed in `pm/` and isn't on GitHub yet, in plain words. |
-| `/pm-push` | Stages `pm/` only, commits (Claude writes the message), pulls with rebase and pushes, like the app's Sync panel. The first push to an empty repo creates its `main` branch; a protected branch gets its own `pm-hub/<login>` branch and a pull request link. `--keep-mine` settles a clash in favour of your version. |
+| `/pm-file <what>` | The same filing for PMs as a command, into `pm/`, then **pushed to GitHub straight away**. |
+| `/presales-file <what>` | Pre-sales: RFPs, proposals, estimates, client briefs, call notes, emails and links, filed into `presales/` with a summary and `presales/INDEX.md`, then pushed straight away. |
+| `/pm-status` | What changed in `pm/` and `presales/` and isn't on GitHub yet, in plain words. |
+| `/pm-push` | Retries a push. Stages `pm/` and `presales/` only, commits (Claude writes the message), pulls with rebase and pushes, like the app's Sync panel. The first push to an empty repo creates its `main` branch; a protected branch gets its own `pm-hub/<login>` branch and a pull request link. `--keep-mine` settles a clash in favour of your version. |
 
 ### PM Hub built into a project (no `/plugin`, no `/pm-connect`)
 

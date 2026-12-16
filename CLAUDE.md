@@ -13,6 +13,14 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - Claude Code 2.1.347 added the plugin with no prompt after the folder-trust dialog. When the marketplace moved to a newer commit, the next session needed `/reload-plugins` before the commands appeared; the open scripts tell the PM so.
 - The Claude desktop app has no documented way to open its Code tab on a folder from a command (deep links `claude-cli://open` open the terminal CLI), so the open command runs `claude` in the terminal and prints the folder for the desktop app.
 
+## Team folders in the plugin (pm/ and presales/)
+
+- The plugin files into two team folders: `pm/` (`/pm-file`) and `presales/` (`/presales-file`). The list is `TEAMS` in `scripts/pm.sh` and `inteam()` in `hooks/guard.awk`; keep them equal, or the guard blocks writes that the script would push (or the other way round). Adding a team: both lists, a skill, and tests in both test scripts.
+- Both filing skills push straight away after filing (the owner's choice: non-technical users should only type the command). `/pm-push` stays for retries and clashes.
+- A push stages and commits each team folder that has changes, in one commit (`--only` with only the folders that have staged changes: a pathspec that matches nothing makes `commit --only` fail).
+- Light copies made before pre-sales existed have the cone `pm .claude`; `ensure_cone` adds the missing folders on reconnect and before every push.
+- The app (app/) and the connectors (mcp/, context-mcp/) still only know `pm/`.
+
 ## PM Hub connector (mcp/)
 
 - `mcp/` must stay self-contained (the owner copies it into other projects): it never imports `../app`. The app modules it uses are copied into `mcp/src/core/` by `npm run sync` (in mcp/), and the filing rules into `mcp/src/filingRules.ts` by `npm run rules` (in app/). `mcp/test/core-copy.test.ts` and `app/test/filingRules.test.ts` fail while the copies differ. Never edit `mcp/src/core/` by hand.
