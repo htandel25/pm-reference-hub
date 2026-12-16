@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contextRules, FOLDER_NAMES, FOLDERS, ROLE_NAMES, ROLES } from '../src/folders.js';
-import { checkComplete, checkEntry, checkWorthKeeping, findSecrets, findSimilar, type Existing } from '../src/quality.js';
+import { checkComplete, checkEntry, checkWorthKeeping, findSecrets, findSimilar, MAX_ENTRY_CHARS, sections, type Existing } from '../src/quality.js';
 
 const decision = (extra = '') => `# Footer layout
 
@@ -127,6 +127,35 @@ describe('found in the end-to-end run on ta-horizontal (2026-12-16)', () => {
     const infinite = `# Search results infinite scroll\n\n## Decision\nSite search results use infinite scroll instead of pagination: more results load as the user scrolls down the results list, with no numbered page links.\n\n## Why\nInfinite scroll feels more modern to users browsing search results.\n\n## Who and when\nGiven by Harsh (PM) on 16 December 2026. No meeting or other source document is attached to this decision.`;
     const issues = checkEntry({ folder: 'decisions', title: 'Search results infinite scroll', content: infinite, existing: [pagination] });
     expect(issues).toEqual([expect.objectContaining({ check: 'related', paths: [pagination.path] })]);
+  });
+});
+
+describe('found in the fresh-eyes review (2026-12-16)', () => {
+  it('the go-ahead and the INDEX line are checked for secrets too', () => {
+    const base = { folder: 'decisions' as const, title: 'Footer', content: decision(), existing: [] };
+    expect(checkEntry({ ...base, indexLine: 'key AKIAIOSFODNN7EXAMPLE' })[0]).toMatchObject({ check: 'safe', message: expect.stringContaining('the go-ahead or INDEX line') });
+    expect(checkEntry({ ...base, goAhead: `yes keep it, ghp_${'a'.repeat(36)}` })[0].check).toBe('safe');
+  });
+  it('hostile text is checked quickly (the server has one thread)', () => {
+    const slow = [`## a${' '.repeat(50_000)}b`, 'password='.repeat(11_000), '<'.repeat(99_000), `# T\n\n${'x '.repeat(49_000)}`];
+    for (const text of slow) {
+      const t = Date.now();
+      sections(text);
+      findSecrets(text);
+      checkEntry({ folder: 'decisions', title: 'T', content: text.slice(0, MAX_ENTRY_CHARS), existing: [] });
+      expect(Date.now() - t, text.slice(0, 20)).toBeLessThan(1500);
+    }
+  });
+  it('a secret deep inside a very long line is still found', () => {
+    expect(findSecrets(`${'word '.repeat(20_000)}AKIAIOSFODNN7EXAMPLE`)).toHaveLength(1);
+  });
+  it('entries over the size limit are refused before any other check', () => {
+    expect(checkEntry({ folder: 'project', title: 'Big', content: `# Big\n\n${'a'.repeat(MAX_ENTRY_CHARS)}`, existing: [] })).toEqual([
+      expect.objectContaining({ check: 'worth-keeping', message: expect.stringContaining('too long for one entry') }),
+    ]);
+  });
+  it('headings are still read with trailing hashes and spaces', () => {
+    expect(sections('# T\n## Decision ##  \ntext\n### Sub\nmore').map((x) => x.heading)).toEqual(['Decision']);
   });
 });
 

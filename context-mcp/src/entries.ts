@@ -76,6 +76,9 @@ function firstLine(markdown: string, fallback: string): string {
  * document, if one was given) under a clean dated name that never overwrites, and a row in INDEX.md.
  * Every write goes through the same guard as PM Hub's, pointed at the context root.
  */
+/** Files whose whole text can be read straight from disk, however long. */
+const PLAIN_TEXT = /\.(txt|md|markdown|csv|tsv|json|ya?ml|xml|html?|log|eml|ics|ini|cfg|conf|env|sql|sh|ps1|js|ts)$/i;
+
 export async function addEntry(projectPath: string, root: string, role: RoleName | undefined, req: EntryRequest, addedBy: string): Promise<EntryOutcome> {
   const repoRoot = fs.realpathSync.native(projectPath);
   const folder = checkFolder(role, req.folder);
@@ -88,11 +91,19 @@ export async function addEntry(projectPath: string, root: string, role: RoleName
   if (req.source_path) {
     source = resolveSource(req.source_path);
     const doc = await readDocument(source);
-    if (doc.kind === 'text') originalText = doc.text;
-    if (!req.content?.trim()) {
-      if (doc.kind === 'unreadable') throw new FilingError(`${path.basename(source)} can't be read (${doc.reason}), so it can't be checked. Write the entry from what the person tells you, without the original.`);
-      return { status: 'needs-content', source, content: doc };
+    // An original is only kept when all of it can be checked for secrets. Pictures can't be read as text;
+    // they are kept as they are (documented in SETUP.md).
+    if (doc.kind === 'unreadable') {
+      throw new FilingError(`${path.basename(source)} can't be read (${doc.reason}), so it can't be checked for secrets and won't be kept. Write the entry from what the person tells you, without the original, or attach a PDF, Word or text version.`);
     }
+    if (doc.kind === 'text') {
+      originalText = doc.text;
+      if (doc.truncated) {
+        if (!PLAIN_TEXT.test(source)) throw new FilingError(`${path.basename(source)} is too long to check all of it for secrets, so it won't be kept. Write the entry without the original, or keep the document in SharePoint or Drive and link to it.`);
+        originalText = await fsp.readFile(source, 'utf8');
+      }
+    }
+    if (!req.content?.trim()) return { status: 'needs-content', source, content: doc };
   }
   const content = withTitle(req.content ?? '', title);
 
@@ -107,7 +118,7 @@ export async function addEntry(projectPath: string, root: string, role: RoleName
   }
 
   const relatedChecked = req.related_checked?.map((r) => rootPath(root, r) ?? r);
-  const issues = checkEntry({ folder, title, content, originalText, existing, relatedChecked, supersedes, goAhead: req.go_ahead });
+  const issues = checkEntry({ folder, title, content, originalText, existing, relatedChecked, supersedes, goAhead: req.go_ahead, indexLine: req.index_line });
   if (issues.length) return { status: 'refused', issues };
 
   const saved: string[] = [];
@@ -129,8 +140,7 @@ export async function addEntry(projectPath: string, root: string, role: RoleName
   if (supersedes) {
     const g = checkPmWrite(repoRoot, supersedes);
     if (!g.allowed) throw new FilingError(g.reason);
-    const note = `\n\n> **Replaced** on ${date} by [${path.posix.basename(entryRel)}](${path.posix.relative(path.posix.dirname(supersedes), entryRel)}).\n`;
-    await fsp.appendFile(g.absolute, note, 'utf8');
+    await fsp.appendFile(g.absolute, replacedNote(date, supersedes, entryRel), 'utf8');
   }
 
   const index = await updateIndexFile(
@@ -162,6 +172,7 @@ export function checkOnly(projectPath: string, root: string, role: RoleName | un
     relatedChecked: req.related_checked?.map((r) => rootPath(root, r) ?? r),
     supersedes: rootPath(root, req.supersedes),
     goAhead: req.go_ahead,
+    indexLine: req.index_line,
   });
 }
 
@@ -170,45 +181,56 @@ export function describeIssues(issues: Issue[]): string {
   return ['Nothing was added. The quality filter found:', ...issues.map((i) => `- ${label[i.check]}: ${i.message}`)].join('\n');
 }
 
+/** The note added to an entry another one replaces. Discard removes exactly this text, nothing else. */
+function replacedNote(date: string, oldRel: string, newRel: string): string {
+  return `\n\n> **Replaced** on ${date} by [${path.posix.basename(newRel)}](${path.posix.relative(path.posix.dirname(oldRel), newRel)}).\n`;
+}
+
 /**
  * Take back an entry that isn't on GitHub yet (not committed): the entry, its original document, its
- * INDEX.md row, and the "Replaced" note it put on an older entry. Anything already committed stays:
- * to change that, add a replacement (supersedes).
+ * INDEX.md row, and the "Replaced" note it put on older entries. Anything already committed stays: to
+ * change that, add a replacement (supersedes). Older entries are never restored from git: only the exact
+ * note this entry added is cut out, so other pending changes to them (another entry's note) survive.
  */
 export async function discardEntry(project: Project, root: string, role: RoleName | undefined, entryPath: string, addedBy: string): Promise<string[]> {
-  const rel = rootPath(root, entryPath)!;
+  const rel = rootPath(root, entryPath);
+  if (!rel || !rel.toLowerCase().endsWith('.md') || /(^|\/)INDEX\.md$/i.test(rel)) throw new FilingError('Give the path of an entry (.md), e.g. from pc_status.');
   const folder = rel.slice(root.length + 1).split('/')[0];
-  if (!rel.toLowerCase().endsWith('.md') || /\/INDEX\.md$/i.test(rel)) throw new FilingError('Give the path of an entry (.md), e.g. from pc_status.');
   checkFolder(role, folder);
+  const repoRoot = fs.realpathSync.native(project.path);
   const status = await syncStatus(project);
   const changed = new Map(status.changes.map((c) => [c.path.toLowerCase(), c]));
   const entry = changed.get(rel.toLowerCase());
   if (!entry || entry.kind !== 'added') {
     throw new FilingError(`${rel} isn't a new entry waiting on this computer${entry ? ' (it was changed, not added)' : ''}. What is already saved or on GitHub stays; to change it, add a replacement with supersedes.`);
   }
-  const abs = path.join(project.path, entry.path);
-  const body = fs.readFileSync(abs, 'utf8');
   const stem = entry.path.slice(0, -3);
   const undo = [entry.path];
   // its original document, saved next to it under the same name
   for (const c of status.changes) {
-    const p = c.path;
-    if (p !== entry.path && c.kind === 'added' && (p.startsWith(`${stem}.`) || p === `${stem}-original.md`)) undo.push(p);
-  }
-  // the older entry it marked as replaced
-  const replaces = /\*\*Replaces:\*\* \[[^\]]*\]\(([^)]+)\)/.exec(body)?.[1];
-  if (replaces) {
-    const old = path.posix.normalize(path.posix.join(path.posix.dirname(entry.path), replaces));
-    if (changed.get(old.toLowerCase())?.kind === 'modified') undo.push(old);
+    if (c.path !== entry.path && c.kind === 'added' && (c.path.startsWith(`${stem}.`) || c.path === `${stem}-original.md`)) undo.push(c.path);
   }
   for (const p of undo) {
     const r = await discardFile(project, p);
     if (!r.ok) throw new FilingError(r.message);
   }
-  const index = await updateIndexFile(fs.realpathSync.native(project.path), '', [], addedBy, [entry.path]);
+  // the "Replaced" note it put on older entries: any entry in the root carrying exactly that note
+  const unmarked: string[] = [];
+  for (const e of readEntries(path.join(repoRoot, root), root)) {
+    // The note is new, so the entry it is on has an uncommitted change; committed entries are never touched.
+    if (!['added', 'modified'].includes(changed.get(e.path.toLowerCase())?.kind ?? '')) continue;
+    const link = path.posix.relative(path.posix.dirname(e.path), entry.path).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`\\n\\n> \\*\\*Replaced\\*\\* on \\d{4}-\\d{2}-\\d{2} by \\[[^\\]\\n]*\\]\\(${link}\\)\\.\\n`, 'g');
+    if (!re.test(e.body)) continue;
+    const g = checkPmWrite(repoRoot, e.path);
+    if (!g.allowed) throw new FilingError(g.reason);
+    await fsp.writeFile(g.absolute, e.body.replace(re, ''), 'utf8');
+    unmarked.push(e.path);
+  }
+  const index = await updateIndexFile(repoRoot, '', [], addedBy, [entry.path]);
   // An INDEX.md this entry created, now without rows, goes too.
   if (changed.get(index.toLowerCase())?.kind === 'added' && !parseIndex(fs.readFileSync(path.join(project.path, index), 'utf8')).entries.length) {
     await discardFile(project, index);
   }
-  return undo;
+  return [...undo, ...unmarked.map((u) => `${u} (its "Replaced" note removed)`)];
 }

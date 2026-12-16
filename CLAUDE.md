@@ -29,6 +29,10 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - `src/folders.ts` is the one table for folders, required sections and roles. The rules text Claude gets and the quality checks both read it; `test/quality.test.ts` checks they agree.
 - The quality filter lives in the server so a chat can't talk past it. Secrets, worth keeping and completeness are never overridable; duplicates and replacing an entry need `go_ahead` (the person's words, recorded in the entry); related entries need `related_checked` or `supersedes`. Contradiction can't be judged in code, so the server forces Claude to read same-topic entries first.
 - Roles are self-declared: a guardrail against misfiling, not access control. Real permissions are GitHub's (push access, branch protection, CODEOWNERS).
+- Tool calls run one at a time (`Connector.serial`): `PM_ROOT` is one module-wide value, so a `pc_connect` for another project landing during a push would otherwise make it stage that project's root. A download still running after `pc_connect` returned finishes its setup inside the same queue, and a new copy gets its sparse folder set again (`set`, not `add`), because the clone may have read another root meanwhile.
+- An original document is kept only if all of it can be checked for secrets: unreadable types (zip, pptx, old .doc/.xls, broken PDFs) are refused, and long text files are read in full (extraction stops at 60,000 characters). Pictures are kept unchecked. The go-ahead and INDEX line are scanned too.
+- The quality checks run on bounded pieces (lines, 1,200-character windows) and entries are capped at 100,000 characters: the server has one thread, and a backtracking regex froze it for over a minute in review. `test/quality.test.ts` times hostile inputs.
+- `pc_discard` never restores other files from git and never reads links out of the entry's text: it deletes the new entry and its original, and cuts out the exact "Replaced" note it added to an older entry (only in entries with uncommitted changes). Restoring from HEAD wiped other entries' notes and could be pointed at INDEX.md.
 
 ## Testing on a real repo
 

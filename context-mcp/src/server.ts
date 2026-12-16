@@ -136,13 +136,14 @@ export function createServer(opts: ServerOptions = {}): McpServer {
     if (!p) throw new FilingError('No project connected yet. Ask for the GitHub link of the project and call pc_connect with it.');
     return p;
   };
-  const guarded = async (fn: () => Promise<ToolResult>): Promise<ToolResult> => {
-    try {
-      return await fn();
-    } catch (err) {
-      return fail(err instanceof FilingError ? err.message : `Something went wrong: ${(err as Error).message}`);
-    }
-  };
+  const guarded = (fn: () => Promise<ToolResult>): Promise<ToolResult> =>
+    c.serial(async () => {
+      try {
+        return await fn();
+      } catch (err) {
+        return fail(err instanceof FilingError ? err.message : `Something went wrong: ${(err as Error).message}`);
+      }
+    });
 
   server.registerTool(
     'pc_connect',

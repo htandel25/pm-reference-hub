@@ -40,10 +40,11 @@ export function cleanRoot(input: string | undefined): string {
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9._-]+/g, '-')
-        .replace(/^-+|-+$/g, ''),
+        .replace(/^-+|-+$/g, '')
+        .replace(/[.-]+$/, ''), // Windows ignores trailing dots: ".git." is .git
     )
     .filter((p) => p && p !== '.' && p !== '..' && !/^\.+$/.test(p));
-  if (parts.some((p) => p === '.git')) return DEFAULT_ROOT;
+  if (parts.some((p) => p === '.git' || p.startsWith('.git'))) return DEFAULT_ROOT;
   return parts.join('/') || DEFAULT_ROOT;
 }
 
@@ -80,6 +81,19 @@ export class Connector {
     if (!p || !fs.existsSync(path.join(p.path, '.git'))) return undefined;
     setPmRoot(this.root(id));
     return p;
+  }
+
+  private queue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Run tool calls one at a time. The shared PM Hub code reads the context root from one module-wide
+   * setting (setPmRoot), so two calls for different projects must never interleave: a push could
+   * otherwise stage another project's root.
+   */
+  serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => {});
+    return run;
   }
 
   root(projectId: string): string {

@@ -38,7 +38,7 @@ const SECRET_PATTERNS: [string, RegExp][] = [
 ];
 
 /** "password: hunter22", "api_key = abc...". Placeholders such as <ask Sam>, ${VAR}, *** or "in the vault" are fine. */
-const ASSIGNED_SECRET = /\b(pass(?:word|wd|phrase)?|pwd|secret|client[_ -]?secret|api[_ -]?key|access[_ -]?key|auth[_ -]?token|token)\b\s*[:=]\s*["'`]?([^\s"'`<>]{6,})/gi;
+const ASSIGNED_SECRET = /\b(pass(?:word|wd|phrase)?|pwd|secret|client[_ -]?secret|api[_ -]?key|access[_ -]?key|auth[_ -]?token|token)\b[ \t]{0,3}[:=][ \t]{0,3}["'`]?([^\s"'`<>]{6,200})/gi;
 const PLACEHOLDER_VALUE = /^(?:\$\{?[A-Z0-9_]+\}?|%[A-Z0-9_]+%|\*+|x{4,}|\.{3,}|changeme|redacted|hidden|none|null|n\/a|tbd|todo|example\S*|your[-_]?\S*)$/i;
 
 function luhn(digits: string): boolean {
@@ -58,27 +58,53 @@ function mask(s: string): string {
   return s.length <= 6 ? '***' : `${s.slice(0, 4)}…`;
 }
 
+/**
+ * Pieces of a text to scan: each line, and very long lines in overlapping windows. Running the patterns
+ * on bounded pieces keeps every scan linear, so a hostile entry can't freeze the server (one thread).
+ */
+function pieces(text: string): { line: number; text: string }[] {
+  const out: { line: number; text: string }[] = [];
+  text.split('\n').forEach((l, i) => {
+    if (l.length <= 1200) out.push({ line: i + 1, text: l });
+    else for (let at = 0; at < l.length; at += 1000) out.push({ line: i + 1, text: l.slice(at, at + 1200) });
+  });
+  return out;
+}
+
 /** Secrets found in a text, described without repeating them. */
 export function findSecrets(text: string, where = 'the entry'): string[] {
   const found: string[] = [];
-  const lineOf = (index: number) => text.slice(0, index).split('\n').length;
+  const parts = pieces(text);
+  // A private key header spans no lines; everything else is matched within a piece.
   for (const [what, re] of SECRET_PATTERNS) {
-    const m = re.exec(text);
-    if (m) found.push(`${what} in ${where}, line ${lineOf(m.index)} (${mask(m[0])})`);
+    for (const p of parts) {
+      const m = re.exec(p.text);
+      if (m) {
+        found.push(`${what} in ${where}, line ${p.line} (${mask(m[0])})`);
+        break;
+      }
+    }
   }
+  for (const p of parts) found.push(...assigned(p.text, p.line, where));
+  return [...new Set(found)];
+}
+
+function assigned(text: string, line: number, where: string): string[] {
+  const found: string[] = [];
+  const lineOf = () => line;
   for (const m of text.matchAll(ASSIGNED_SECRET)) {
     const value = m[2].replace(/[.,;)]+$/, '');
     if (value.length < 6 || PLACEHOLDER_VALUE.test(value) || /^(?:in|see|ask|from|stored|kept)$/i.test(value)) continue;
     if (/^https?:\/\//i.test(value)) continue;
-    found.push(`what looks like a ${m[1].toLowerCase()} in ${where}, line ${lineOf(m.index)} (${mask(value)})`);
+    found.push(`what looks like a ${m[1].toLowerCase()} in ${where}, line ${lineOf()} (${mask(value)})`);
   }
   for (const m of text.matchAll(/\b(?:\d[ -]?){12,18}\d\b/g)) {
     const digits = m[0].replace(/\D/g, '');
     if (digits.length >= 13 && digits.length <= 19 && luhn(digits) && !/^(\d)\1+$/.test(digits)) {
-      found.push(`what looks like a card number in ${where}, line ${lineOf(m.index)} (${mask(digits)})`);
+      found.push(`what looks like a card number in ${where}, line ${lineOf()} (${mask(digits)})`);
     }
   }
-  return [...new Set(found)];
+  return found;
 }
 
 // ---------------- worth keeping, complete ----------------
@@ -88,7 +114,7 @@ const PLACEHOLDER_TEXT = /\b(lorem ipsum|tbd|todo|to be (?:added|written|confirm
 /** The words of an entry without its headings and markdown. */
 function proseWords(markdown: string): string[] {
   return markdown
-    .replace(/<(?!https?:)[^>\n]*>/g, ' ') // template placeholders such as <What was decided.>
+    .replace(/<(?!https?:)[^<>\n]*>/g, ' ') // template placeholders such as <What was decided.>
     .split('\n')
     .filter((l) => !/^\s*#/.test(l))
     .join(' ')
@@ -97,14 +123,21 @@ function proseWords(markdown: string): string[] {
     .filter((w) => /[A-Za-z0-9]/.test(w));
 }
 
+/** "Decision ##  " -> "Decision", without a regex that backtracks on long runs of spaces. */
+function stripTrailingHashes(s: string): string {
+  let end = s.length;
+  while (end > 0 && (s[end - 1] === '#' || /\s/.test(s[end - 1]))) end--;
+  return s.slice(0, end).trim();
+}
+
 /** "## Heading" sections of an entry with the text under each. */
 export function sections(markdown: string): { heading: string; body: string }[] {
   const out: { heading: string; body: string }[] = [];
   let cur: { heading: string; body: string } | undefined;
   for (const line of markdown.replace(/\r\n/g, '\n').split('\n')) {
-    const h = /^##\s+(.+?)\s*#*\s*$/.exec(line);
-    if (h) {
-      cur = { heading: h[1].trim(), body: '' };
+    const h = /^##[ \t]/.test(line) ? stripTrailingHashes(line.slice(2)) : undefined;
+    if (h !== undefined && h) {
+      cur = { heading: h, body: '' };
       out.push(cur);
     } else if (/^#\s/.test(line)) {
       cur = undefined;
@@ -270,13 +303,25 @@ export interface CheckInput {
   supersedes?: string;
   /** The person's own words agreeing to keep a near-duplicate or to replace an entry. */
   goAhead?: string;
+  /** The INDEX.md line; it is written to the repo too. */
+  indexLine?: string;
 }
+
+/** Longest entry accepted: an entry is one topic, and every check stays quick. */
+export const MAX_ENTRY_CHARS = 100_000;
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase() === b.toLowerCase();
 
 /** Run every check. An empty list means the entry may be written. */
 export function checkEntry(input: CheckInput): Issue[] {
-  const secrets = [...findSecrets(`${input.title}\n${input.content}`), ...(input.originalText ? findSecrets(input.originalText, 'the attached original') : [])];
+  if (input.content.length > MAX_ENTRY_CHARS) {
+    return [{ check: 'worth-keeping', message: `This is too long for one entry (${input.content.length.toLocaleString('en')} characters; the most is ${MAX_ENTRY_CHARS.toLocaleString('en')}). Split it into one entry per topic, and keep the full document as the original.` }];
+  }
+  const secrets = [
+    ...findSecrets(`${input.title}\n${input.content}`),
+    ...findSecrets(`${input.goAhead ?? ''}\n${input.indexLine ?? ''}`, 'the go-ahead or INDEX line'),
+    ...(input.originalText ? findSecrets(input.originalText, 'the attached original') : []),
+  ];
   const issues: Issue[] = secrets.length
     ? [{ check: 'safe', message: `This contains ${secrets.join('; ')}. Take it out and say where it is kept instead (for example "in the team vault"). This check can't be overridden.` }]
     : [];

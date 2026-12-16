@@ -38,8 +38,8 @@ Everyone reads everything. The table is `src/folders.ts`; change it there and th
 
 | Check | Refused when | Can it be overridden? |
 | --- | --- | --- |
-| Safe | a password, key, token, connection string or card number is in the entry or the attached original | Never |
-| Worth keeping | fewer than 15 words, or mostly placeholders (TBD, TODO, lorem ipsum) | No: write more, or don't add it |
+| Safe | a password, key, token, connection string or card number is in the entry, the go-ahead, the INDEX line or the attached original. An original that can't be read as text (zip, PowerPoint, old Word/Excel, a broken PDF) isn't kept, because it can't be checked. Pictures are kept unchecked. | Never |
+| Worth keeping | fewer than 15 words, mostly placeholders (TBD, TODO, lorem ipsum), or over 100,000 characters | No: write more, split it, or don't add it |
 | Complete | a section the folder needs is missing or empty | No: fill it in, or ask the person |
 | Not a duplicate | same title, or nearly the same text, in the same folder | With the person's go-ahead (their words are recorded in the entry), or by replacing the old entry |
 | No contradiction | entries on the same topic exist anywhere in the context | Claude reads them and passes their paths (`related_checked`); if one contradicts, it asks the person and replaces it with their go-ahead (`supersedes`), and the old entry is marked "Replaced" |

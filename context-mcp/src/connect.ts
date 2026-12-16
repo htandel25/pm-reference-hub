@@ -59,10 +59,15 @@ interface Download {
 }
 const downloads = new Map<string, Download>();
 
-async function finishSetup(c: Connector, base: Omit<Project, 'defaultBranch' | 'pushMode' | 'addedAt'>, previous?: Project): Promise<Project> {
+async function finishSetup(c: Connector, base: Omit<Project, 'defaultBranch' | 'pushMode' | 'addedAt'>, previous?: Project, fresh = false): Promise<Project> {
+  setPmRoot(c.root(base.id));
   await prepareClone(base.path);
   // A copy made for another context root only has that folder checked out: add this one.
-  if (await isLightCopy(base.path)) await git(base.path, ['sparse-checkout', 'add', c.root(base.id)], { network: true, timeoutMs: 30 * 60_000 });
+  // A new copy gets exactly this root (the clone may have read another project's root meanwhile); a copy
+  // made for another root keeps it and adds this one.
+  if (await isLightCopy(base.path)) {
+    await git(base.path, ['sparse-checkout', fresh ? 'set' : 'add', ...(fresh ? ['--cone'] : []), c.root(base.id)], { network: true, timeoutMs: 30 * 60_000 });
+  }
   const found = await detectDefaultBranch(base.path);
   const protectedBranch = found.empty ? undefined : await branchProtected(base.owner, base.repo, found.branch);
   const project: Project = {
@@ -170,13 +175,17 @@ export async function connect(c: Connector, repoUrl: string, opts: { root?: stri
   }
   const d: Download = { done: false, progress: 'starting' };
   downloads.set(id, d);
+  // While this call waits, it holds the connector's queue, so the setup runs straight away. Once it has
+  // returned ("still downloading"), the setup queues behind other tool calls, which set their own roots.
+  let callerWaiting = true;
   const job = (async () => {
     const r = await cloneRepo(`${url}.git`, dest, { onProgress: (line) => (d.progress = line) });
     if (!r.ok) {
       d.error = r.error.message;
       return;
     }
-    const project = await finishSetup(c, { id, owner, repo, url, path: dest });
+    const setup = () => finishSetup(c, { id, owner, repo, url, path: dest }, undefined, true);
+    const project = callerWaiting ? await setup() : await c.serial(setup);
     d.result = `${describeProject(c, project)}\n(Downloaded a light copy: only ${c.root(id)}/ and the top-level files.)`;
   })()
     .catch((err) => {
@@ -186,6 +195,7 @@ export async function connect(c: Connector, repoUrl: string, opts: { root?: stri
       d.done = true;
     });
   const waited = await Promise.race([job.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), opts.waitMs ?? 45_000))]);
+  callerWaiting = false;
   if (!waited) {
     return `Downloading a light copy of ${owner}/${repo} (only ${c.root(id)}/ and the top-level files). This big repo takes a while; it carries on in the background (${d.progress}). Ask me again in a minute and I'll check whether it's ready. If a GitHub sign-in window opened in the browser, finish signing in there.`;
   }

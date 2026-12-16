@@ -129,6 +129,24 @@ describe('the quality filter writes nothing when it refuses', () => {
   });
 });
 
+describe('originals that can\'t be fully checked are not kept (fresh-eyes review)', () => {
+  it('an unreadable original (zip) is refused, nothing written', async () => {
+    const repo = newRepo();
+    const zip = path.join(tmp, `secrets-${n}.zip`);
+    fs.writeFileSync(zip, Buffer.from('PK\x03\x04-----BEGIN RSA PRIVATE KEY-----'));
+    await expect(addEntry(repo, ROOT, 'pm', { ...decision, source_path: zip }, 'Sam')).rejects.toThrow(/can't be checked for secrets/);
+    expect(fs.existsSync(path.join(repo, ROOT))).toBe(false);
+  });
+  it('a long text original is checked to the end', async () => {
+    const repo = newRepo();
+    const long = path.join(tmp, `long-${n}.txt`);
+    fs.writeFileSync(long, `${'notes line\n'.repeat(8_000)}AKIAIOSFODNN7EXAMPLE\n`);
+    const r = await addEntry(repo, ROOT, 'pm', { ...decision, source_path: long }, 'Sam');
+    expect(r).toMatchObject({ status: 'refused', issues: [expect.objectContaining({ check: 'safe', message: expect.stringContaining('the attached original') })] });
+    expect(fs.existsSync(path.join(repo, ROOT))).toBe(false);
+  });
+});
+
 describe('the write guard follows the context root', () => {
   it('a folder link out of the root is refused', async () => {
     const repo = newRepo();
@@ -157,6 +175,9 @@ describe('the write guard follows the context root', () => {
     expect(cleanRoot('C:\\Windows')).toBe('c/windows');
     expect(cleanRoot('docs/.git/hooks')).toBe('project-context');
     expect(cleanRoot('..')).toBe('project-context');
+    expect(cleanRoot('.git.')).toBe('project-context');
+    expect(cleanRoot('docs/.Git. /x')).toBe('project-context');
+    expect(cleanRoot('notes.')).toBe('notes');
   });
   it('property: whatever folder, title, root, supersedes or original name is asked for, nothing is ever written outside the root', async () => {
     const segment = fc.oneof(fc.constantFrom('..', '.', '.git', 'decisions', 'C:', '/', '\\', '~', 'project-context', 'INDEX.md'), fc.string({ maxLength: 12 }));

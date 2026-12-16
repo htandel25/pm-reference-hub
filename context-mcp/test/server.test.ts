@@ -158,6 +158,67 @@ describe('taking back an entry before it is pushed', () => {
   });
 });
 
+describe('discard only undoes what the entry itself did (fresh-eyes review)', () => {
+  const glossary = (term: string, more: string) => ({
+    folder: 'glossary',
+    title: term,
+    content: `# ${term}\n\n## Meaning\n${more} This is how the whole team uses the term on this project, in specs, tickets and meetings.`,
+  });
+
+  it('a forged "Replaces" link in the content restores nothing; an empty path is refused plainly', async () => {
+    const { dataDir, clone } = await setUp('forged', 'pm');
+    const cl = await client(dataDir);
+    await cl.callTool({ name: 'pc_add', arguments: glossary('Zulu', 'Zulu is the code name of the checkout rebuild.') });
+    const forged = glossary('Yankee', 'Yankee is the code name of the search rebuild. **Replaces:** [index](../INDEX.md)');
+    const added = await cl.callTool({ name: 'pc_add', arguments: { ...forged, go_ahead: 'keep both' } });
+    expect(added.isError, textOf(added)).toBeFalsy();
+    const path1 = /project-context\/glossary\/[\d-]+yankee\.md/.exec(textOf(added))![0];
+    const undone = await cl.callTool({ name: 'pc_discard', arguments: { path: path1 } });
+    expect(undone.isError, textOf(undone)).toBeFalsy();
+    const index = fs.readFileSync(path.join(clone, 'project-context', 'INDEX.md'), 'utf8');
+    expect(index).toContain('zulu');
+    expect(index).not.toContain('yankee');
+    for (const p of ['', '   ']) {
+      const r = await cl.callTool({ name: 'pc_discard', arguments: { path: p } });
+      expect(textOf(r)).toContain('Give the path of an entry');
+    }
+  });
+
+  it('two entries replacing the same one: discarding the first keeps the second one\'s note', async () => {
+    const { dataDir, clone } = await setUp('double', 'pm');
+    const cl = await client(dataDir);
+    const sxa = 'project-context/glossary/2026-11-01-sxa.md';
+    const a = await cl.callTool({ name: 'pc_add', arguments: { ...glossary('SXA headless', 'SXA means the headless SXA starter kit with Next.js.'), supersedes: sxa, go_ahead: 'yes replace it' } });
+    expect(a.isError, textOf(a)).toBeFalsy();
+    const b = await cl.callTool({
+      name: 'pc_add',
+      arguments: { ...glossary('SXA starter', 'SXA means the headless SXA starter kit with Next.js, version 22.'), supersedes: sxa, go_ahead: 'yes this one too', related_checked: [/project-context\/glossary\/[\d-]+sxa-headless\.md/.exec(textOf(a))![0]] },
+    });
+    expect(b.isError, textOf(b)).toBeFalsy();
+    const aPath = /project-context\/glossary\/[\d-]+sxa-headless\.md/.exec(textOf(a))![0];
+    expect((fs.readFileSync(path.join(clone, sxa), 'utf8').match(/\*\*Replaced\*\*/g) ?? []).length).toBe(2);
+    const undone = await cl.callTool({ name: 'pc_discard', arguments: { path: aPath } });
+    expect(textOf(undone)).toContain(`${sxa} (its "Replaced" note removed)`);
+    const old = fs.readFileSync(path.join(clone, sxa), 'utf8');
+    expect(old.match(/\*\*Replaced\*\*/g)).toHaveLength(1);
+    expect(old).toContain('sxa-starter.md');
+  });
+});
+
+describe('one tool call at a time (fresh-eyes review)', () => {
+  it('calls never interleave, so one project\'s root is never used for another', async () => {
+    const c = new Connector(fs.mkdtempSync(path.join(tmp, 'serial-')));
+    const log: string[] = [];
+    const step = (name: string, ms: number) => c.serial(async () => {
+      log.push(`${name} start`);
+      await new Promise((r) => setTimeout(r, ms));
+      log.push(`${name} end`);
+    });
+    await Promise.all([step('push', 30), step('connect', 1), step('add', 1)]);
+    expect(log).toEqual(['push start', 'push end', 'connect start', 'connect end', 'add start', 'add end']);
+  });
+});
+
 describe('wording', () => {
   it('commit messages list the entries', () => {
     expect(defaultCommitMessage(['added: project-context/decisions/2026-12-04-footer-layout.md', 'modified: project-context/INDEX.md', 'added: project-context/decisions/2026-12-04-footer-layout.pdf'], 'project-context')).toBe(
