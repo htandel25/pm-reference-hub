@@ -13,6 +13,14 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - Claude Code 2.1.347 added the plugin with no prompt after the folder-trust dialog. When the marketplace moved to a newer commit, the next session needed `/reload-plugins` before the commands appeared; the open scripts tell the PM so.
 - The Claude desktop app has no documented way to open its Code tab on a folder from a command (deep links `claude-cli://open` open the terminal CLI), so the open command runs `claude` in the terminal and prints the folder for the desktop app.
 
+## PM Hub connector (mcp/)
+
+- `mcp/` must stay self-contained (the owner copies it into other projects): it never imports `../app`. The app modules it uses are copied into `mcp/src/core/` by `npm run sync` (in mcp/), and the filing rules into `mcp/src/filingRules.ts` by `npm run rules` (in app/). `mcp/test/core-copy.test.ts` and `app/test/filingRules.test.ts` fail while the copies differ. Never edit `mcp/src/core/` by hand.
+- Claude writes the summaries and passes them to `pm_file`; the server can't call a model, because PMs use only their own Claude subscription (no API key). The server does everything that must be exact: names, folders, never overwriting, INDEX.md, and the `pm/` guard.
+- The connector clones like the app (`cloneRepo`, sparse cone `pm` only, default branch), not like pm.sh (`pm .claude`, upstream branch).
+- `fileReference` resolves the project folder with realpath first: the guard returns resolved paths, so repo-relative paths were wrong when the folder was reached through a short name (Windows `RUNNER~1`) or a link (macOS `/var`).
+- PMs install `pm-hub.mcpb`, which Claude for Windows and macOS runs with its own bundled Node.js; only Git is needed. On this machine the Microsoft Store Claude keeps its config in `%LOCALAPPDATA%\Claude-Data\claude_*\claude_desktop_config.json`, which `npm run desktop-config` looks for.
+
 ## Testing on a real repo
 
 End-to-end tests go to ai-agent-hztl/ta-horizontal, only into `pm/hub-test/`, and the PM Hub settings file only on a test branch (never its main). Use `PMHUB_FOLDER` to keep a separate copy so the shared one in `%APPDATA%\pm-hub\projects` isn't switched to another branch, and pin `PMHUB_REF` and the open.ps1 URL to a commit SHA: raw.githubusercontent.com caches a branch for minutes.

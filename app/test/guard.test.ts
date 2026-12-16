@@ -56,7 +56,38 @@ describe('pm/-only write guard', () => {
     expect(checkPmWrite(repo, 'pm/escape/evil.ts').allowed).toBe(false);
     fs.rmSync(link, { force: true, recursive: true });
   });
+
+  it('refuses to write through a link to something that does not exist yet', () => {
+    // A dangling link inside pm/ can't be resolved, so it looked like a plain new file inside pm/;
+    // writing to it would create its target outside pm/.
+    const target = path.join(repo, 'src', 'created-by-link.ts');
+    const fileLink = path.join(repo, 'pm', 'dangling.md');
+    const dirLink = path.join(repo, 'pm', 'dangling-dir');
+    try {
+      fs.symlinkSync(target, fileLink, 'file');
+    } catch {
+      /* file symlinks need Developer Mode on Windows */
+    }
+    try {
+      fs.symlinkSync(path.join(repo, 'src', 'missing-dir'), dirLink, 'junction');
+    } catch {
+      /* not permitted */
+    }
+    if (isLink(fileLink)) expect(checkPmWrite(repo, 'pm/dangling.md').allowed).toBe(false);
+    if (isLink(dirLink)) expect(checkPmWrite(repo, 'pm/dangling-dir/x.md').allowed).toBe(false);
+    expect(fs.existsSync(target)).toBe(false);
+    fs.rmSync(fileLink, { force: true });
+    fs.rmSync(dirLink, { force: true, recursive: true });
+  });
 });
+
+function isLink(p: string): boolean {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
 
 describe('tool policy', () => {
   it('blocks shell and git entirely', () => {
