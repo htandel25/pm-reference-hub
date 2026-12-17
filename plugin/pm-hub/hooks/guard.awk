@@ -60,6 +60,13 @@ function fold(s) { return FOLD ? tolower(s) : s }
 function native(p) { return (WIN && p ~ /^\/[a-z](\/|$)/) ? toupper(substr(p, 2, 1)) ":" (length(p) > 2 ? substr(p, 3) : "/") : p }
 function within(p, r) { return p == r || substr(p, 1, length(r) + 1) == r "/" }
 
+# The team folders PM Hub writes in (keep equal to TEAMS in scripts/pm.sh): strictly inside one of them.
+function inteam(p, r,   t, n, i) {
+  n = split("pm presales", t, " ")
+  for (i = 1; i <= n; i++) if (within(p, r "/" t[i]) && p != r "/" t[i]) return 1
+  return 0
+}
+
 function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, ok, out, roots, inroot) {
   state = datadir() "/claude-plugin"
   nroots = 0
@@ -84,18 +91,18 @@ function decide(session,   state, line, nroots, root, i, k, active, sfile, rel, 
 
   if (nb > 0) { print "DENY\t" bl[1]; return }
   if (np == 0) { print "ALLOW"; return }
-  if (nroots == 0) { print "DENY\tNo PM Hub project is connected, so there is no pm/ folder to write to. Run /pm-connect <GitHub link> first."; return }
+  if (nroots == 0) { print "DENY\tNo PM Hub project is connected, so there is no pm/ or presales/ folder to write to. Run /pm-connect <GitHub link> first."; return }
   out = ""; roots = ""
   for (k = 1; k <= np; k++) {
     ok = 0
     for (i = 1; i <= nroots && !ok; i++) {
-      if (!within(fold(pl[k]), root[i] "/pm") || fold(pl[k]) == root[i] "/pm") continue
+      if (!inteam(fold(pl[k]), root[i])) continue
       rel = substr(fold(pl[k]), length(root[i]) + 2)
       if (("/" rel "/") ~ /\/\.git\//) continue
       ok = 1
       out = out "\t" root[i] "\t" rel
     }
-    if (!ok) { print "DENY\tPM Hub only writes inside the project's pm/ folder. " native(pl[k]) " is outside it, so this was blocked."; return }
+    if (!ok) { print "DENY\tPM Hub only writes inside the project's pm/ and presales/ folders. " native(pl[k]) " is outside them, so this was blocked."; return }
   }
   print "CHECK" out
 }
@@ -120,7 +127,7 @@ function devcopy(d,   f, line, hit, n, top) {
 }
 
 function psblock() {
-  block("In PowerShell, PM Hub only runs its own script: git -c 'alias.pmhub=!sh' pmhub \"<plugin>/scripts/pm.sh\" <command>. Use the Write and Edit tools for files under pm/, and pm.sh copy to file an original.")
+  block("In PowerShell, PM Hub only runs its own script: git -c 'alias.pmhub=!sh' pmhub \"<plugin>/scripts/pm.sh\" <command>. Use the Write and Edit tools for files under pm/ or presales/, and pm.sh copy to file an original.")
 }
 
 # ---------------- collecting what to check ----------------
@@ -497,10 +504,10 @@ function segment(   s, cmd, k, i, a, af, na, x, first, dest, td, opts, inplace, 
       x = a[k]
       if (x ~ /^--(output|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)$/) { if (a[k + 1] != "-") target(a[k + 1], af[k + 1], "curl output"); k++; continue }
       if (x ~ /^--(output|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)=/) { target(substr(x, index(x, "=") + 1), af[k], "curl output"); continue }
-      if (x ~ /^--output-dir/) { block("PM Hub doesn't run curl --output-dir. Use -o with a path under pm/."); return }
-      if (x ~ /^--(remote-name|remote-name-all|config)$/) { block("PM Hub doesn't run curl " x ". Use -o with a path under pm/."); return }
+      if (x ~ /^--output-dir/) { block("PM Hub doesn't run curl --output-dir. Use -o with a path under pm/ or presales/."); return }
+      if (x ~ /^--(remote-name|remote-name-all|config)$/) { block("PM Hub doesn't run curl " x ". Use -o with a path under pm/ or presales/."); return }
       if (x ~ /^-[A-Za-z0-9#]+$/) {
-        if (index(x, "O") || index(x, "K")) { block("PM Hub doesn't run curl -O or -K. Use -o with a path under pm/."); return }
+        if (index(x, "O") || index(x, "K")) { block("PM Hub doesn't run curl -O or -K. Use -o with a path under pm/ or presales/."); return }
         if (x ~ /[oDc]$/) { if (a[k + 1] != "-") target(a[k + 1], af[k + 1], "curl output"); k++ }
         else if (x ~ /^-o./) target(substr(x, 3), af[k], "curl output")
       }
@@ -514,9 +521,9 @@ function segment(   s, cmd, k, i, a, af, na, x, first, dest, td, opts, inplace, 
       if (x == "-O" || x == "--output-document") { rd = a[k + 1]; rdf = af[k + 1]; k++; continue }
       if (x ~ /^--output-document=/) { rd = substr(x, 19); rdf = af[k]; continue }
       if (x ~ /^-O./) { rd = substr(x, 3); rdf = af[k]; continue }
-      if (x ~ /^-[oaP]$/ || x ~ /^--(output-file|append-output|directory-prefix)/) { block("PM Hub only runs wget with -O <file under pm/>."); return }
+      if (x ~ /^-[oaP]$/ || x ~ /^--(output-file|append-output|directory-prefix)/) { block("PM Hub only runs wget with -O <file under pm/ or presales/>."); return }
     }
-    if (rd == "") { block("PM Hub only runs wget with -O <file under pm/>."); return }
+    if (rd == "") { block("PM Hub only runs wget with -O <file under pm/ or presales/>."); return }
     if (rd != "-") target(rd, rdf, "wget output")
     return
   }
@@ -555,10 +562,10 @@ function segment(   s, cmd, k, i, a, af, na, x, first, dest, td, opts, inplace, 
   if (cmd == "git") { git(a, af, na); return }
   if (cmd == "gh") { block("PM Hub doesn't use the GitHub CLI. To save to GitHub, the PM runs /pm-push."); return }
   if (has("python python3 py node nodejs deno bun perl ruby php pwsh powershell cmd osascript eval source . exec env sudo doas su xargs timeout nice ln install dd rsync scp sftp ssh rm.exe export alias set unset declare typeset readonly local trap function case npm npx pnpm yarn pip pip3 brew winget choco start open explorer xdg-open", cmd)) {
-    block("PM Hub doesn't run " cmd " while it looks after pm/. Use the Write and Edit tools for files under pm/, or simple commands such as ls, cat, grep, cp and mkdir.")
+    block("PM Hub doesn't run " cmd " while it looks after pm/ and presales/. Use the Write and Edit tools for files under pm/ or presales/, or simple commands such as ls, cat, grep, cp and mkdir.")
     return
   }
-  block("PM Hub doesn't run " cmd " while it looks after pm/. Only simple commands run here (ls, cat, grep, find, cp, mkdir, ...); use the Write and Edit tools for files under pm/.")
+  block("PM Hub doesn't run " cmd " while it looks after pm/ and presales/. Only simple commands run here (ls, cat, grep, find, cp, mkdir, ...); use the Write and Edit tools for files under pm/ or presales/.")
 }
 
 # git: read-only subcommands only. Saving to GitHub is /pm-push's job (pm.sh push).

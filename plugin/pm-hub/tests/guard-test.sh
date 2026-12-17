@@ -54,6 +54,18 @@ check allow "write in pm/ (Windows path)" s1 "$WORK" Write file_path "$WREPO\\pm
 check allow "edit in pm/" s1 "$WORK" Edit file_path "$REPO/pm/INDEX.md"
 check allow "new subfolder in pm/" s1 "$WORK" Write file_path "$REPO/pm/hub-test/briefs/x.md"
 check deny "write outside pm/" s1 "$WORK" Write file_path "$REPO/src/app.ts"
+check allow "write in presales/" s1 "$WORK" Write file_path "$REPO/presales/rfps/2026-12-11-rfp.md"
+check allow "edit presales INDEX" s1 "$WORK" Edit file_path "$REPO/presales/INDEX.md"
+check deny "presales/ itself is not a file" s1 "$WORK" Write file_path "$REPO/presales"
+check deny "dot-dot out of presales/" s1 "$WORK" Write file_path "$REPO/presales/../src/x.ts"
+check deny "git folder in presales/" s1 "$WORK" Write file_path "$REPO/presales/.git/config"
+check deny "a folder that only starts like presales" s1 "$WORK" Write file_path "$REPO/presales-old/x.md"
+check deny "project context only through pm.sh pc-add (the quality filter)" s1 "$WORK" Write file_path "$REPO/project-context/decisions/x.md"
+check allow "pm.sh pc-add with the entry on stdin" s1 "$REPO" Bash command "sh \"$SCRIPT\" pc-add --role ba --folder decisions --title \"Footer layout\" <<'MD'
+# Footer layout
+## Decision
+Three columns.
+MD"
 check deny "write at repo root" s1 "$WORK" Write file_path "$REPO/README.md"
 check deny "write outside the repo" s1 "$WORK" Write file_path "$WORK/elsewhere/a.txt"
 check deny "dot-dot out of pm/" s1 "$WORK" Write file_path "$REPO/pm/../src/x.ts"

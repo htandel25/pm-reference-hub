@@ -13,6 +13,22 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - Claude Code 2.1.347 added the plugin with no prompt after the folder-trust dialog. When the marketplace moved to a newer commit, the next session needed `/reload-plugins` before the commands appeared; the open scripts tell the PM so.
 - The Claude desktop app has no documented way to open its Code tab on a folder from a command (deep links `claude-cli://open` open the terminal CLI), so the open command runs `claude` in the terminal and prints the folder for the desktop app.
 
+## Team folders in the plugin (pm/ and presales/)
+
+- The plugin files into two team folders: `pm/` (`/pm-file`) and `presales/` (`/presales-file`). The list is `TEAMS` in `scripts/pm.sh` and `inteam()` in `hooks/guard.awk`; keep them equal, or the guard blocks writes that the script would push (or the other way round). Adding a team: both lists, a skill, and tests in both test scripts.
+- Both filing skills push straight away after filing (the owner's choice: non-technical users should only type the command). `/pm-push` stays for retries and clashes.
+- A push stages and commits each team folder that has changes, in one commit (`--only` with only the folders that have staged changes: a pathspec that matches nothing makes `commit --only` fail).
+- Light copies made before pre-sales existed have the cone `pm .claude`; `ensure_cone` adds the missing folders on reconnect and before every push.
+- The app (app/) and the PM Hub connector (mcp/) still only know `pm/`.
+
+## Project context in the plugin (every other role)
+
+- `/ba-file`, `/strategy-file`, `/content-file`, `/devlead-file`, `/dev-file`, `/qa-file` and `/pc-ask`, `/pc-fsd`, `/pc-tracker`, `/pc-plan` are **generated** by `npm run plugin` in context-mcp/ (scripts/build-plugin.mjs) from src/folders.ts and src/prompts.ts, together with `plugin/pm-hub/scripts/pc.mjs` (src/cli.ts bundled). `context-mcp/test/plugin.test.ts` fails while they differ. Never edit them in plugin/.
+- Claude never writes into `project-context/` itself: the guard doesn't allow it (it isn't in `inteam()`), and entries go through `pm.sh pc-add`, which runs pc.mjs, the connector's own role check and quality filter. That keeps the filter in code for the plugin too. pc.mjs needs Node.js (the installers add it); the pm/ and presales/ commands still don't.
+- pc.mjs leaves out the document readers (mammoth, exceljs, mailparser, unpdf are external and only loaded for originals, which plugin entries never have), so it stays about 40 KB.
+- `need_context_project`: inside a connected folder or a PM's light copy, the normal way (push straight away, like pm/). Inside any other GitHub clone it is a developer's copy (`DEV=1`): the entry is committed on the current branch with `--only project-context/` and nothing is pushed, so a developer's code and branch never go to the default branch. `current_project` sets `INSIDE` to tell a folder found by being inside it from the last-connected fallback (comparing path strings failed on Windows path forms).
+- `PMHUB_CONTEXT_ROOT` moves the context folder; the end-to-end test on ta-horizontal uses `pm/hub-test/context`.
+
 ## PM Hub connector (mcp/)
 
 - `mcp/` must stay self-contained (the owner copies it into other projects): it never imports `../app`. The app modules it uses are copied into `mcp/src/core/` by `npm run sync` (in mcp/), and the filing rules into `mcp/src/filingRules.ts` by `npm run rules` (in app/). `mcp/test/core-copy.test.ts` and `app/test/filingRules.test.ts` fail while the copies differ. Never edit `mcp/src/core/` by hand.

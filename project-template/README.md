@@ -1,6 +1,6 @@
 # Switch PM Hub on for a project (for developers)
 
-Commit one small file to the project repo, once. After that, a PM opens the project in Claude Code with one line, and PM Hub (filing into `pm/`, `/pm-status`, `/pm-push`) is ready without `/plugin` or `/pm-connect`.
+Commit one small file to the project repo, once. After that, a PM opens the project in Claude Code with one line, and PM Hub (filing into `pm/` and `presales/`, `/pm-file`, `/presales-file`, `/pm-status`, `/pm-push`) is ready without `/plugin` or `/pm-connect`.
 
 ## The file
 
@@ -36,6 +36,7 @@ Or by hand: add the two keys, commit on a branch, open a pull request.
 ## What it does
 
 - When someone trusts the project folder in Claude Code, Claude Code registers the PM Hub marketplace (this GitHub repo, which is public) and adds the PM Hub plugin by itself. In our test with Claude Code 2.1.347 there was no separate install prompt: the plugin was there after the trust dialog.
+- **Commands:** `/pm-file` (PMs, into `pm/`), `/presales-file` (pre-sales, into `presales/`), and for every other role `/ba-file`, `/strategy-file`, `/content-file`, `/devlead-file`, `/dev-file`, `/qa-file` (into the shared `project-context/`, checked by the quality filter; needs Node.js, which the PM Hub installers add). `/pc-ask`, `/pc-fsd`, `/pc-tracker` and `/pc-plan` read the context. Type the command with what to file, or drag in a document, and it is filed and pushed to GitHub straight away. Talking normally ("file this RFP") works too. `/pm-status` shows anything still waiting, `/pm-push` retries a push that failed.
 - **For PMs:** their copy (made by the PM Hub open command) has only `pm/`, `.claude/` and the top-level files. PM Hub treats that folder as connected: no `/pm-connect`. In it, Claude may only write inside `pm/`.
 - **For developers:** your full clone is never connected by itself, so the `pm/`-only guard stays off and nothing changes for your work. The plugin's commands are there but idle unless you run them. If you don't want them, turn the plugin off for yourself with `/plugin` (or `"enabledPlugins": { "pm-hub@pm-reference-hub": false }` in `.claude/settings.local.json`).
 - Claude Code ignores these keys until the folder is trusted.

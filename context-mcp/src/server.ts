@@ -10,6 +10,7 @@ import { ASK_ROLE, connect, describeProject, gitInstalled, NO_GIT, useAccount } 
 import { addEntry, checkOnly, describeIssues, discardEntry, type EntryRequest } from './entries.js';
 import { FilingError, readDocument, resolveProjectFile } from './filing.js';
 import { contextRules, FOLDER_NAMES, FOLDERS, ROLE_NAMES } from './folders.js';
+import { ROLE_PROMPTS } from './prompts.js';
 import { Connector } from './state.js';
 
 export const VERSION = '0.1.0';
@@ -334,47 +335,10 @@ export function createServer(opts: ServerOptions = {}): McpServer {
   // ---------------- role skills, as prompts (slash commands in Claude) ----------------
 
   const needsRole = `If pc_connect says there is no role yet: ${ASK_ROLE}`;
-  const prompts: { name: string; title: string; description: string; arg: string; argHelp: string; text: (a: string) => string }[] = [
-    {
-      name: 'pc-ask',
-      title: 'Ask the project context',
-      description: 'Answer a question from the project context only, with sources.',
-      arg: 'question',
-      argHelp: 'What you want to know',
-      text: (q) =>
-        `Answer this from the project context only: ${q}\n\nUse pc_search (try two or three wordings), then pc_read the entries that matter. Answer briefly in plain words, and list the paths you used. If entries disagree, say which is newer and whether one replaces the other. If the context doesn't cover it, say so plainly and suggest who could add it (which role and folder). Don't fill gaps from general knowledge.`,
-    },
-    {
-      name: 'pc-fsd',
-      title: 'Draft a functional spec (FSD)',
-      description: 'Draft a functional spec for a feature or component from what the project context already holds.',
-      arg: 'feature',
-      argHelp: 'The feature or component to specify',
-      text: (f) =>
-        `Draft a functional specification (FSD) for: ${f}\n\n1. Gather: pc_search for it in project/, decisions/, glossary/, components/, rules/, patterns/ and mistakes/, and pc_read what is relevant.\n2. Draft in markdown: "# FSD: <name>", then ## Purpose, ## Users and scenarios, ## Functional requirements (numbered, each testable), ## Content and fields, ## Rules and constraints (cite rules/ and decisions/), ## Out of scope, ## Open questions, ## Sources (paths).\n3. Use only facts from the context or from the person. Anything not known goes under Open questions, never invented.\n4. Show the draft and ask for changes. Only when they approve, add it with pc_add to project/ (title "FSD <name>"). ${needsRole}`,
-    },
-    {
-      name: 'pc-tracker',
-      title: 'Project context digest',
-      description: 'A short digest of what changed in the project context: new decisions, rules, mistakes, findings and open questions.',
-      arg: 'days',
-      argHelp: 'How many days back (default 7)',
-      text: (d) =>
-        `Write a digest of the project context for the last ${Number(d) > 0 ? Number(d) : 7} days.\n\n1. pc_recent with that many days, then pc_read each new or changed entry.\n2. Group under: Decisions, Rules and patterns, Mistakes and QA findings, Project updates, Open questions (collect every "## Open questions" item still open). One line each, with the path.\n3. End with "Needs attention": entries replacing others, contradictions you noticed, findings with no fix yet.\nKeep it to one screen. Don't add anything to the context unless the person asks.`,
-    },
-    {
-      name: 'pc-plan',
-      title: 'Plan work from the project context',
-      description: 'Plan a piece of work, respecting the decisions, rules, patterns and past mistakes already recorded.',
-      arg: 'work',
-      argHelp: 'The work to plan',
-      text: (w) =>
-        `Plan this piece of work: ${w}\n\n1. pc_search decisions/, rules/, patterns/, mistakes/, qa-findings/, components/ and how-to/ for anything that applies, and pc_read it.\n2. Write the plan: ## Goal, ## Steps (each with who, by role), ## Must respect (each decision, rule or pattern with its path), ## Watch out for (past mistakes and QA findings, with paths), ## Open questions.\n3. Don't invent dates or owners; ask. Show the plan; add it to the context only if the person asks and their role covers the folder. ${needsRole}`,
-    },
-  ];
-  for (const pr of prompts) {
+  const words = { search: 'Use pc_search', read: 'pc_read', recent: 'pc_recent', add: 'add it with pc_add', roleNote: needsRole };
+  for (const pr of ROLE_PROMPTS) {
     server.registerPrompt(pr.name, { title: pr.title, description: pr.description, argsSchema: { [pr.arg]: z.string().optional().describe(pr.argHelp) } }, (args: Record<string, string | undefined>) => ({
-      messages: [{ role: 'user', content: { type: 'text', text: pr.text(args[pr.arg]?.trim() || (pr.arg === 'days' ? '7' : `(ask me what ${pr.arg} I mean)`)) } }],
+      messages: [{ role: 'user', content: { type: 'text', text: pr.text(args[pr.arg]?.trim() || (pr.arg === 'days' ? '7' : `(ask me what ${pr.arg} I mean)`), words) } }],
     }));
   }
 

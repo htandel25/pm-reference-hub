@@ -51,7 +51,7 @@ while [ $# -ge 2 ]; do
   for _part in $_rel; do
     IFS=$OLDIFS
     _cur="$_cur/$_part"
-    [ -L "$_cur" ] && deny "PM Hub doesn't write through links: pm/${_rel#pm/} goes through a link to another folder."
+    [ -L "$_cur" ] && deny "PM Hub doesn't write through links: $_rel goes through a link to another folder."
     [ -e "$_cur" ] || break
   done
   IFS=$OLDIFS

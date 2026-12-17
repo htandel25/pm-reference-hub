@@ -6,7 +6,7 @@
     {
       "name": "pm-hub",
       "source": "./plugin/pm-hub",
-      "description": "File briefs, SOWs, meeting notes, emails and links into pm/ by talking to Claude; /pm-connect, /pm-status, /pm-push."
+      "description": "Every role saves into the project repo with one command, pushed straight away: /pm-file (pm/), /presales-file (presales/), and /ba-file, /strategy-file, /content-file, /devlead-file, /dev-file, /qa-file into the shared project-context/ with a quality filter. /pc-ask, /pc-fsd, /pc-tracker, /pc-plan read it."
     }
   ]
 }

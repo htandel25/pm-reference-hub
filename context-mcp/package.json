@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sync": "node scripts/sync-from-app.mjs",
-    "desktop-config": "node scripts/desktop-config.mjs"
+    "desktop-config": "node scripts/desktop-config.mjs",
+    "plugin": "node scripts/build-plugin.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
