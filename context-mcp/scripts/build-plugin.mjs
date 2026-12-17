@@ -67,7 +67,7 @@ Run \`sh "${SCRIPT}" where --context\`. It prints \`PROJECT_DIR\`, \`CONTEXT_DIR
 - Pick the folder: one of ${list}. If it fits none of them, say which role adds that kind of thing and stop.
 - Look first: search CONTEXT_DIR with Grep and Glob for entries on the same topic, and Read them. If one already covers it, tell the person and ask whether to add to it (replace it) or leave it.
 - Write the entry in markdown: "# Title", then the sections the folder needs, each with real text. One topic. Plain words, and where each fact came from (meeting, ticket, document).
-- Never invent owners, dates, decisions or numbers. Facts that are missing go under "## Open questions", or ask the person for them.
+- Write only what the person gave you and what the context already says. Add nothing of your own, not even small guesses such as where something is kept or why it happened. Never invent owners, dates, decisions or numbers. Facts that are missing go under "## Open questions", or ask the person for them.
 - Never put passwords, keys, tokens or connection strings in it; say where they are kept instead.
 
 ${templates}
