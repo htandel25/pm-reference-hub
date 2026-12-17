@@ -60,6 +60,12 @@ check deny "presales/ itself is not a file" s1 "$WORK" Write file_path "$REPO/pr
 check deny "dot-dot out of presales/" s1 "$WORK" Write file_path "$REPO/presales/../src/x.ts"
 check deny "git folder in presales/" s1 "$WORK" Write file_path "$REPO/presales/.git/config"
 check deny "a folder that only starts like presales" s1 "$WORK" Write file_path "$REPO/presales-old/x.md"
+check deny "project context only through pm.sh pc-add (the quality filter)" s1 "$WORK" Write file_path "$REPO/project-context/decisions/x.md"
+check allow "pm.sh pc-add with the entry on stdin" s1 "$REPO" Bash command "sh \"$SCRIPT\" pc-add --role ba --folder decisions --title \"Footer layout\" <<'MD'
+# Footer layout
+## Decision
+Three columns.
+MD"
 check deny "write at repo root" s1 "$WORK" Write file_path "$REPO/README.md"
 check deny "write outside the repo" s1 "$WORK" Write file_path "$WORK/elsewhere/a.txt"
 check deny "dot-dot out of pm/" s1 "$WORK" Write file_path "$REPO/pm/../src/x.ts"

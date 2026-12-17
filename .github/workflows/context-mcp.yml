@@ -5,10 +5,10 @@ name: Project Context connector (MCP)
 
 on:
   pull_request:
-    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', '.github/workflows/context-mcp.yml']
+    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', 'plugin/pm-hub/**', '.github/workflows/context-mcp.yml']
   push:
     branches: [main]
-    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', '.github/workflows/context-mcp.yml']
+    paths: ['context-mcp/**', 'mcp/src/**', 'app/src/**', 'plugin/pm-hub/**', '.github/workflows/context-mcp.yml']
   workflow_dispatch:
 
 permissions:

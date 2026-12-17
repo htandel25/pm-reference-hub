@@ -19,7 +19,15 @@ Decisions that aren't obvious from the code. Keep them unless the reason changes
 - Both filing skills push straight away after filing (the owner's choice: non-technical users should only type the command). `/pm-push` stays for retries and clashes.
 - A push stages and commits each team folder that has changes, in one commit (`--only` with only the folders that have staged changes: a pathspec that matches nothing makes `commit --only` fail).
 - Light copies made before pre-sales existed have the cone `pm .claude`; `ensure_cone` adds the missing folders on reconnect and before every push.
-- The app (app/) and the connectors (mcp/, context-mcp/) still only know `pm/`.
+- The app (app/) and the PM Hub connector (mcp/) still only know `pm/`.
+
+## Project context in the plugin (every other role)
+
+- `/ba-file`, `/strategy-file`, `/content-file`, `/devlead-file`, `/dev-file`, `/qa-file` and `/pc-ask`, `/pc-fsd`, `/pc-tracker`, `/pc-plan` are **generated** by `npm run plugin` in context-mcp/ (scripts/build-plugin.mjs) from src/folders.ts and src/prompts.ts, together with `plugin/pm-hub/scripts/pc.mjs` (src/cli.ts bundled). `context-mcp/test/plugin.test.ts` fails while they differ. Never edit them in plugin/.
+- Claude never writes into `project-context/` itself: the guard doesn't allow it (it isn't in `inteam()`), and entries go through `pm.sh pc-add`, which runs pc.mjs, the connector's own role check and quality filter. That keeps the filter in code for the plugin too. pc.mjs needs Node.js (the installers add it); the pm/ and presales/ commands still don't.
+- pc.mjs leaves out the document readers (mammoth, exceljs, mailparser, unpdf are external and only loaded for originals, which plugin entries never have), so it stays about 40 KB.
+- `need_context_project`: inside a connected folder or a PM's light copy, the normal way (push straight away, like pm/). Inside any other GitHub clone it is a developer's copy (`DEV=1`): the entry is committed on the current branch with `--only project-context/` and nothing is pushed, so a developer's code and branch never go to the default branch. `current_project` sets `INSIDE` to tell a folder found by being inside it from the last-connected fallback (comparing path strings failed on Windows path forms).
+- `PMHUB_CONTEXT_ROOT` moves the context folder; the end-to-end test on ta-horizontal uses `pm/hub-test/context`.
 
 ## PM Hub connector (mcp/)
 

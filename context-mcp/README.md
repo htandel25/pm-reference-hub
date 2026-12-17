@@ -33,6 +33,10 @@ The role skills from the starter-kit diagram are MCP prompts, so they work in th
 - **Node: no, for the desktop app.** Claude for Windows and macOS runs `.mcpb` extensions with its own Node.js; the bundle is one file with no `node_modules`.
 - **Git: yes**, with Git Credential Manager. The installers on https://htandel25.github.io/pm-reference-hub/ set both up. Without Git the tools say so in plain words.
 
+## In Claude Code: the PM Hub plugin
+
+The same checks run in the PM Hub Claude Code plugin, so every role can add to the context by typing one command in the project: `/ba-file`, `/strategy-file`, `/content-file`, `/devlead-file`, `/dev-file`, `/qa-file`, plus `/pc-ask`, `/pc-fsd`, `/pc-tracker` and `/pc-plan`. `npm run plugin` writes those skills from `src/folders.ts` and `src/prompts.ts`, and `src/cli.ts` bundled as `plugin/pm-hub/scripts/pc.mjs`, which the plugin runs for every entry. `test/plugin.test.ts` keeps them in step.
+
 ## Next
 
 - A hosted version (GitHub sign-in and the GitHub API on a free Cloudflare Worker, like the existing sign-in worker) would make it work in claude.ai in the browser and on mobile with no Git. The tools, the folder table and the quality filter would move over unchanged.

@@ -6,7 +6,7 @@
     {
       "name": "pm-hub",
       "source": "./plugin/pm-hub",
-      "description": "PMs file briefs, SOWs, meeting notes, emails and links into pm/ (/pm-file); pre-sales file RFPs, proposals and estimates into presales/ (/presales-file). Pushed to GitHub straight away."
+      "description": "Every role saves into the project repo with one command, pushed straight away: /pm-file (pm/), /presales-file (presales/), and /ba-file, /strategy-file, /content-file, /devlead-file, /dev-file, /qa-file into the shared project-context/ with a quality filter. /pc-ask, /pc-fsd, /pc-tracker, /pc-plan read it."
     }
   ]
 }

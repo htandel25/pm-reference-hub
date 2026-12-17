@@ -145,6 +145,63 @@ out=$(CWD=$SITE pmsh push --message "Only presales")
 expect "nothing more to push" "$out" "Nothing to push"
 git -C "$SITE" checkout -q -- README.md
 
+# ---------- the project context: every role adds through pc-add (the quality filter), pushed with the rest ----------
+if command -v node >/dev/null 2>&1; then
+  DECISION='# Footer layout
+
+## Decision
+The footer uses three columns on desktop and one column on mobile, with the newsletter form last.
+
+## Why
+The client wants the newsletter less prominent, and this matches the approved design from the review.'
+  out=$(cd "$SITE" && printf '%s\n' "$DECISION" | sh "$PM" pc-add --role qa --folder decisions --title "Footer layout" 2>&1)
+  expect "pc-add: role refused" "$out" "you can add to qa-findings"
+  out=$(cd "$SITE" && printf '# Footer\n\n## Decision\nThree columns.\n' | sh "$PM" pc-add --role ba --folder decisions --title "Footer" 2>&1)
+  expect "pc-add: thin entry refused" "$out" "REFUSED"
+  out=$(cd "$SITE" && printf '%s\n\nStaging password: Hunter2Hunter2\n' "$DECISION" | sh "$PM" pc-add --role ba --folder decisions --title "Footer layout" 2>&1)
+  expect "pc-add: secret refused" "$out" "Not safe"
+  [ ! -e "$SITE/project-context" ] && ok || bad "a refused entry must write nothing"
+  out=$(cd "$SITE" && printf '%s\n' "$DECISION" | sh "$PM" pc-add --role ba --folder decisions --title "Footer layout" --date 2026-12-15 2>&1)
+  expect "pc-add: added" "$out" "FILE=project-context/decisions/2026-12-15-footer-layout.md"
+  expect "pc-add: index" "$out" "INDEX=project-context/INDEX.md"
+  out=$(cd "$SITE" && printf '%s\n' "$DECISION" | sh "$PM" pc-add --role ba --folder decisions --title "Footer layout" 2>&1)
+  expect "pc-add: duplicate refused" "$out" "Duplicate"
+  out=$(CWD=$SITE pmsh where --context)
+  expect "where gives the context folder" "$out" "CONTEXT_DIR="
+  out=$(CWD=$SITE pmsh push --context --message "Add footer decision")
+  expect "push the context" "$out" "Pushed to GitHub (main)"
+  changed=$(git --git-dir="$WORK/github/acme/site.git" show --name-only --format= main | sort | tr '\n' ' ')
+  expect "context pushed" "$changed" "project-context/decisions/2026-12-15-footer-layout.md"
+  out=$(CWD=$SITE pmsh pc-recent 3650)
+  expect "pc-recent lists the entry" "$out" "added project-context/decisions/2026-12-15-footer-layout.md"
+  case "$out" in *INDEX.md*) bad "pc-recent should leave out INDEX.md" ;; *) ok ;; esac
+  git -C "$SITE" sparse-checkout list | grep -q -x project-context && ok || bad "the light copy should have project-context/ checked out"
+
+  # A developer's full copy: the entry is committed on their branch, never pushed.
+  git clone -q "$WORK/github/acme/site.git" "$WORK/devcopy" && git -C "$WORK/devcopy" remote set-url origin https://github.com/acme/site
+  git -C "$WORK/devcopy" checkout -q -b feature/search && printf 'code\n' > "$WORK/devcopy/src/search.ts"
+  before=$(git --git-dir="$WORK/github/acme/site.git" rev-parse main)
+  MISTAKE='# Stale cache after publish
+
+## What happened
+Pages showed old content for an hour after publishing because the CDN cache was not cleared.
+
+## Fix
+Purge the CDN cache for the published paths as part of the publish step.
+
+## How to avoid it
+Always run the purge job after publishing and check one page in a private window.'
+  out=$(cd "$WORK/devcopy/src" && printf '%s\n' "$MISTAKE" | sh "$PM" pc-add --role dev --folder mistakes --title "Stale cache after publish" 2>&1)
+  expect "dev copy: pc-add" "$out" "FILE=project-context/mistakes/"
+  out=$(CWD="$WORK/devcopy" pmsh push --context --message "Add stale cache mistake")
+  expect "dev copy: committed on the branch" "$out" "commit on your branch feature/search"
+  [ "$(git --git-dir="$WORK/github/acme/site.git" rev-parse main)" = "$before" ] && ok || bad "a developer's copy must not push"
+  [ "$(git -C "$WORK/devcopy" log -1 --name-only --format= | grep -c .)" = 2 ] && ok || bad "the commit should hold only the entry and INDEX.md"
+  git -C "$WORK/devcopy" status --porcelain | grep -q "src/search.ts" && ok || bad "the developer's own change must stay uncommitted"
+else
+  echo "(no Node.js: project-context tests skipped)"
+fi
+
 # ---------- a PM Hub project (its .claude/settings.json turns the plugin on): no /pm-connect needed ----------
 git init -q "$WORK/seed2" && (
   cd "$WORK/seed2" && mkdir -p src pm .claude && printf 'code\n' > src/app.ts && printf '# PM\n' > pm/README.md &&
